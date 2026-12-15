@@ -1,3 +1,4 @@
+import { settledEvents } from "@/server/analyze/pipeline";
 import { latestTourSha, readEvents, readTour, readTourBundle } from "@/server/analyze/store";
 
 export const runtime = "nodejs";
@@ -51,7 +52,7 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  const events = (await readEvents(owner, repo, sha)).map((event) => ({ ...event, recorded: true }));
+  const events = settledEvents(await readEvents(owner, repo, sha)).map((event) => ({ ...event, recorded: true }));
 
   return Response.json({ spec, code, events });
 }

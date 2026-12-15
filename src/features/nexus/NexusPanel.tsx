@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import type { NexusEvent } from "@/contracts";
 import { computeTotals, elapsedMs, formatDuration, formatTokens, modelCounts } from "./totals";
+import { dedupeEvents } from "./events";
 
 const STAGE_CHIP: Record<NexusEvent["stage"], string> = {
   ingest: "ingest",
@@ -133,7 +134,8 @@ function RoutedToList({ events }: { events: NexusEvent[] }) {
 }
 
 export function NexusPanel({ events, running, error }: { events: NexusEvent[]; running: boolean; error: string | null }) {
-  const totals = computeTotals(events);
+  const rows = dedupeEvents(events);
+  const totals = computeTotals(rows);
   return (
     <section
       data-nexus-panel
@@ -169,21 +171,21 @@ export function NexusPanel({ events, running, error }: { events: NexusEvent[]; r
 
       <p className="-mt-3 text-[11px] text-muted">Open models only, routed by Nexus Auto.</p>
 
-      <TotalsRow events={events} running={running} />
+      <TotalsRow events={rows} running={running} />
 
       <div>
         <h3 className="mb-2 text-[10px] uppercase tracking-wide text-muted">Routed to</h3>
-        <RoutedToList events={events} />
+        <RoutedToList events={rows} />
       </div>
 
       <div>
         <h3 className="mb-2 text-[10px] uppercase tracking-wide text-muted">Events</h3>
         <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto pr-1">
-          {events.map((event) => (
+          {rows.map((event) => (
             <EventRow key={event.id} event={event} />
           ))}
         </ul>
-        {events.length === 0 ? <p className="text-xs text-muted">Waiting for the first event…</p> : null}
+        {rows.length === 0 ? <p className="text-xs text-muted">Waiting for the first event…</p> : null}
       </div>
     </section>
   );

@@ -66,7 +66,12 @@ function ingestEvents(messages: Array<{ text: string; at: number }>, fileCount: 
 }
 
 export function settledEvents(stored: NexusEvent[]): NexusEvent[] {
-  return stored.filter((event) => event.status !== "running" && event.status !== "retry");
+  const byId = new Map<string, NexusEvent>();
+  for (const event of stored) {
+    if (event.status === "running" || event.status === "retry") continue;
+    byId.set(event.id, event);
+  }
+  return [...byId.values()];
 }
 
 export function replayGap(count: number): number {

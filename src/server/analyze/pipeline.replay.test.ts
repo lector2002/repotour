@@ -71,6 +71,14 @@ describe("replay", () => {
     const stored = [storedEvent(0), storedEvent(1, "running"), storedEvent(2, "retry"), storedEvent(3)];
     expect(settledEvents(stored).map((event) => event.id)).toEqual(["event-0", "event-3"]);
   });
+
+  it("keeps one settled event per id, the last one", () => {
+    const running = { ...storedEvent(7, "running"), id: "call-7" };
+    const done = { ...storedEvent(7), id: "call-7", model: "routed/model", ms: 12 };
+    const again = { ...storedEvent(7), id: "call-7", model: "routed/model", ms: 34 };
+    expect(settledEvents([running, done, again])).toEqual([again]);
+    expect(settledEvents([storedEvent(0), storedEvent(0)])).toHaveLength(1);
+  });
 });
 
 describe("replayGap", () => {
