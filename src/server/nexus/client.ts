@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import OpenAI, { APIError } from "openai";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { toJsonSchema, type NexusEvent, type NexusStage } from "@/contracts";
@@ -21,8 +21,36 @@ const DEFAULT_MAX_TOKENS = 12000;
 const RETRY_NOTE =
   "Your previous reply could not be used. Return only JSON that matches the schema, with no prose and no code fences.";
 const MAX_ECHO_CHARS = 4000;
+const TRANSPORT_RETRY_MS = 1500;
 
 class ValidationFailure extends Error {}
+
+export class NexusApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly resetsInSeconds: number | null;
+
+  constructor(status: number, code: string, message: string, resetsInSeconds: number | null) {
+    super(message);
+    this.name = "NexusApiError";
+    this.status = status;
+    this.code = code;
+    this.resetsInSeconds = resetsInSeconds;
+  }
+}
+
+export function friendlyApiMessage(error: NexusApiError): string {
+  if (error.code === "usage_limit_reached" || error.status === 429) {
+    if (error.resetsInSeconds && error.resetsInSeconds > 0) {
+      return `Nexus usage limit reached. Try again in ${Math.max(1, Math.floor(error.resetsInSeconds / 60))} min.`;
+    }
+    return "Nexus usage limit reached. Try again later.";
+  }
+  if (error.status === 401) return "Nexus rejected the API key (401).";
+  if (error.status === 403) return "Nexus denied the request (403).";
+  if (error.status === 0) return "Could not reach Nexus. Check the connection and try again.";
+  return `Nexus error ${error.status}: ${error.message}`;
+}
 
 type NexusClient = { client: OpenAI; model: string };
 
@@ -46,13 +74,47 @@ export function stripFences(content: string): string {
   return (fenced?.[1] ?? trimmed).trim();
 }
 
+function extractJson(body: string): string | null {
+  const start = body.search(/[[{]/);
+  if (start === -1) return null;
+  const open = body[start];
+  const close = open === "{" ? "}" : "]";
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < body.length; index += 1) {
+    const char = body[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === open) depth += 1;
+    else if (char === close) {
+      depth -= 1;
+      if (depth === 0) return body.slice(start, index + 1);
+    }
+  }
+  return null;
+}
+
 function parseJson(content: string): unknown {
   const body = stripFences(content);
   if (!body) throw new ValidationFailure("The reply was empty.");
   try {
     return JSON.parse(body);
   } catch {
-    throw new ValidationFailure("The reply was not valid JSON.");
+    const extracted = extractJson(body);
+    if (extracted) {
+      try {
+        return JSON.parse(extracted);
+      } catch {
+        throw new ValidationFailure(`The reply was not valid JSON. (${body.length} chars, ends "${body.slice(-40)}")`);
+      }
+    }
+    throw new ValidationFailure(`The reply was not valid JSON. (${body.length} chars, starts "${body.slice(0, 40)}")`);
   }
 }
 
@@ -66,12 +128,39 @@ function toError(error: unknown): Error {
   return new Error(String(error));
 }
 
+type NexusErrorBody = { code?: unknown; message?: unknown; resets_in_seconds?: unknown };
+
+function toNexusApiError(error: APIError): NexusApiError {
+  const status = error.status ?? 0;
+  const body = (error.error ?? {}) as NexusErrorBody;
+  const code = typeof error.code === "string" ? error.code : typeof body.code === "string" ? body.code : "";
+  const message = typeof body.message === "string" ? body.message : error.message;
+  const resets = typeof body.resets_in_seconds === "number" ? body.resets_in_seconds : null;
+  return new NexusApiError(status, code, message, resetsInSeconds(resets));
+}
+
+function resetsInSeconds(value: number | null): number | null {
+  return value !== null && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
+}
+
 function messageText(content: string | null | undefined): string {
   return (content ?? "").slice(0, MAX_ECHO_CHARS);
 }
 
+function replyContent(content: string | null | undefined): string {
+  return content ?? "";
+}
+
 function emit(input: { onEvent?: (event: NexusEvent) => void }, event: NexusEvent): void {
   input.onEvent?.(event);
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransportError(error: NexusApiError): boolean {
+  return error.status === 0 || error.status >= 500;
 }
 
 export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Promise<z.infer<T>> {
@@ -86,26 +175,49 @@ export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Pr
     { role: "user", content: input.user },
   ];
 
+  let transportRetried = false;
   let failure: Error | null = null;
+
+  const send = async (): Promise<{ content: string; response: OpenAI.Chat.Completions.ChatCompletion }> => {
+    for (;;) {
+      try {
+        const response = await client.chat.completions.create({
+          model,
+          messages,
+          max_tokens: input.maxTokens ?? DEFAULT_MAX_TOKENS,
+          reasoning_effort: input.reasoningEffort,
+          response_format: {
+            type: "json_schema",
+            json_schema: { name: input.schemaName, schema: toJsonSchema(input.schema) },
+          },
+        });
+        const choice = response.choices[0];
+        return { content: replyContent(choice?.message.content), response };
+      } catch (error) {
+        const apiError = error instanceof APIError ? toNexusApiError(error) : null;
+        if (apiError && !transportRetried && isTransportError(apiError)) {
+          transportRetried = true;
+          emit(input, { ...base, status: "retry" });
+          await wait(TRANSPORT_RETRY_MS);
+          continue;
+        }
+        throw error;
+      }
+    }
+  };
+
+  const giveUp = (error: Error): never => {
+    emit(input, { ...base, status: "error", ms: Date.now() - startedAt });
+    throw error;
+  };
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt > 0) emit(input, { ...base, status: "retry" });
     let content = "";
     try {
-      const response = await client.chat.completions.create({
-        model,
-        messages,
-        max_tokens: input.maxTokens ?? DEFAULT_MAX_TOKENS,
-        reasoning_effort: input.reasoningEffort,
-        response_format: {
-          type: "json_schema",
-          json_schema: { name: input.schemaName, schema: toJsonSchema(input.schema) },
-        },
-      });
-
-      const choice = response.choices[0];
-      content = messageText(choice?.message.content);
-      if (choice?.finish_reason === "length") {
+      const { content: text, response } = await send();
+      content = text;
+      if (response.choices[0]?.finish_reason === "length") {
         throw new ValidationFailure("The reply hit the token limit before it finished.");
       }
       const parsed = input.schema.safeParse(parseJson(content));
@@ -122,9 +234,13 @@ export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Pr
       return parsed.data as z.infer<T>;
     } catch (error) {
       failure = toError(error);
-      if (!(error instanceof ValidationFailure)) break;
-      messages.push({ role: "assistant", content });
-      messages.push({ role: "user", content: `${RETRY_NOTE}\n\nProblem: ${error.message}` });
+      if (error instanceof ValidationFailure) {
+        messages.push({ role: "assistant", content: messageText(content) });
+        messages.push({ role: "user", content: `${RETRY_NOTE}\n\nProblem: ${error.message}` });
+        continue;
+      }
+      const finalError = error instanceof APIError ? toNexusApiError(error) : failure;
+      giveUp(finalError);
     }
   }
 

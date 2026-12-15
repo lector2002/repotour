@@ -1,5 +1,6 @@
-import { startAnalysis, type AnalysisSource } from "@/server/analyze";
-import type { NexusEvent } from "@/contracts";
+import { startAnalysis, readTour, type AnalysisSource } from "@/server/analyze";
+import { latestTourSha } from "@/server/analyze/store";
+import type { NexusEvent, TourSpec } from "@/contracts";
 
 type ModelTotal = { calls: number; promptTokens: number; completionTokens: number; ms: number };
 
@@ -23,6 +24,40 @@ function printDone(event: NexusEvent): void {
   const tokens = (event.promptTokens ?? 0) + (event.completionTokens ?? 0);
   const parts = [event.stage, event.model ?? "-", `${tokens}t`, `${Math.round(event.ms ?? 0)}ms`, event.label];
   console.log(parts.join(" | "));
+}
+
+function firstChars(text: string | undefined, count = 80): string {
+  const flat = (text ?? "").replace(/\s+/g, " ").trim();
+  return flat.length <= count ? flat : `${flat.slice(0, count - 1)}…`;
+}
+
+function printSpec(spec: TourSpec): void {
+  console.log("");
+  console.log(`overview: ${firstChars(spec.overview, 140)}`);
+  console.log(`modules (${spec.modules.length}):`);
+  for (const module of spec.modules) {
+    console.log(`  ${module.id} | ${module.name} | ${module.files.length} files`);
+  }
+  console.log(`module edges: ${spec.moduleEdges.length} (import ${spec.moduleEdges.filter((edge) => edge.kind === "import").length}, flow ${spec.moduleEdges.filter((edge) => edge.kind === "flow").length})`);
+  console.log("flows:");
+  for (const flow of spec.flows) {
+    console.log(`  ${flow.title} (${flow.steps.length} steps)`);
+  }
+  console.log(`steps (${spec.steps.length}):`);
+  for (const step of spec.steps) {
+    const [start, end] = step.lines;
+    console.log(`  ${step.title} | ${step.file}:${start}-${end}`);
+    console.log(`    beginner    | ${firstChars(step.narration.beginner)}`);
+    console.log(`    developer  | ${firstChars(step.narration.developer)}`);
+    console.log(`    expert     | ${firstChars(step.narration.expert)}`);
+  }
+}
+
+async function readCachedSpec(source: AnalysisSource): Promise<TourSpec | null> {
+  if (source.kind !== "github") return null;
+  const sha = await latestTourSha(source.owner, source.repo);
+  if (!sha) return null;
+  return readTour(source.owner, source.repo, sha);
 }
 
 function main(): Promise<void> {
@@ -60,7 +95,10 @@ function main(): Promise<void> {
             `  ${model} | ${total.calls} calls | in ${total.promptTokens} | out ${total.completionTokens} | ${(total.ms / 1000).toFixed(1)} s`,
           );
         }
-        resolve();
+        void readCachedSpec(source).then((spec) => {
+          if (spec) printSpec(spec);
+          resolve();
+        });
         return;
       }
       if (message.type === "error") {

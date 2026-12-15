@@ -1,11 +1,28 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { fileSummarySchema, nexusEventSchema, type FileSummary, type NexusEvent } from "@/contracts";
-import { cacheDir } from "@/server/ingest";
+import {
+  fileSummarySchema,
+  importEdgeSchema,
+  nexusEventSchema,
+  repoMetaSchema,
+  sourceFileSchema,
+  tourSpecSchema,
+  type FileSummary,
+  type NexusEvent,
+  type RepoMeta,
+  type SourceFile,
+  type TourSpec,
+} from "@/contracts";
+import { CACHE_ROOT, cacheDir } from "@/server/ingest";
 
 const summariesSchema = z.object({ summaries: z.array(fileSummarySchema) });
 const eventsSchema = z.object({ events: z.array(nexusEventSchema) });
+const bundleSchema = z.object({
+  meta: repoMetaSchema,
+  files: z.array(sourceFileSchema),
+  edges: z.array(importEdgeSchema),
+});
 
 function fileIn(owner: string, repo: string, sha: string, name: string): string {
   return join(cacheDir(owner, repo, sha), name);
@@ -63,5 +80,55 @@ export async function hasTour(owner: string, repo: string, sha: string): Promise
     return true;
   } catch {
     return false;
+  }
+}
+
+export async function readTour(owner: string, repo: string, sha: string): Promise<TourSpec | null> {
+  try {
+    const value = parseJson(await readFile(tourFile(owner, repo, sha), "utf8"));
+    const parsed = tourSpecSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeTour(owner: string, repo: string, sha: string, spec: TourSpec): Promise<void> {
+  await mkdir(cacheDir(owner, repo, sha), { recursive: true });
+  await writeFile(tourFile(owner, repo, sha), JSON.stringify(spec), "utf8");
+}
+
+function safeSegment(value: string): string {
+  return value.replace(/[^A-Za-z0-9._-]/g, "_");
+}
+
+export async function latestTourSha(owner: string, repo: string): Promise<string | null> {
+  try {
+    const entries = await readdir(join(CACHE_ROOT, `${safeSegment(owner)}__${safeSegment(repo)}`), { withFileTypes: true });
+    const shas = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    let best: string | null = null;
+    let bestAt = -1;
+    for (const sha of shas) {
+      const spec = await readTour(owner, repo, sha);
+      const at = spec?.meta.fetchedAt ?? -1;
+      if (at > bestAt) {
+        best = sha;
+        bestAt = at;
+      }
+    }
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+export async function readTourBundle(owner: string, repo: string, sha: string): Promise<{ meta: RepoMeta; files: SourceFile[] } | null> {
+  try {
+    const raw = parseJson(await readFile(join(cacheDir(owner, repo, sha), "files.json"), "utf8"));
+    const parsed = bundleSchema.safeParse(raw);
+    if (!parsed.success) return null;
+    return { meta: parsed.data.meta, files: parsed.data.files };
+  } catch {
+    return null;
   }
 }

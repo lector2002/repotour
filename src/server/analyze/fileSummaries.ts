@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { fileRoleSchema, type FileSummary, type FileSymbol, type NexusEvent, type SourceFile } from "@/contracts";
 import { extractSymbols, type SymbolDef } from "@/server/ingest";
-import { callJson } from "@/server/nexus/client";
+import { extensionOf } from "@/server/ingest/paths";
+import { callJson, NexusApiError } from "@/server/nexus/client";
 import { mapLimit } from "@/server/nexus/pool";
 import { readSummary, summaryHash, writeSummary } from "./summaryCache";
 
@@ -28,6 +29,31 @@ export type SummarizeOptions = {
   onEvent?: (event: NexusEvent) => void;
   onProgress?: (done: number, total: number, filePath: string) => void;
 };
+
+export type SummarizeResult = {
+  summaries: FileSummary[];
+  fallbackCount: number;
+};
+
+export function isFixturePath(filePath: string): boolean {
+  const lower = filePath.toLowerCase();
+  const segments = lower.split("/").slice(0, -1);
+  return segments.some((segment) => segment === "fixtures" || segment === "__fixtures__" || segment === "testdata");
+}
+
+export function isStaticAssetPath(filePath: string): boolean {
+  const lower = filePath.toLowerCase();
+  const ext = extensionOf(lower);
+  if (!["txt", "css", "html", "svg"].includes(ext)) return false;
+  const segments = lower.split("/").slice(0, -1);
+  return segments.some((segment) => segment === "public" || segment === "static");
+}
+
+export function noiseSummary(filePath: string): FileSummary | null {
+  if (isFixturePath(filePath)) return { path: filePath, role: "test", summary: "Fixture file.", symbols: [] };
+  if (isStaticAssetPath(filePath)) return { path: filePath, role: "other", summary: "Static asset.", symbols: [] };
+  return null;
+}
 
 export function matchSymbols(defined: SymbolDef[], names: string[]): FileSymbol[] {
   const byName = new Map<string, SymbolDef>();
@@ -86,6 +112,9 @@ function buildPrompt(file: SourceFile, defined: SymbolDef[]): string {
 }
 
 async function summarizeFile(file: SourceFile, onEvent?: (event: NexusEvent) => void): Promise<FileSummary> {
+  const noise = noiseSummary(file.path);
+  if (noise) return noise;
+
   const hash = summaryHash(file.path, file.content);
   const cached = await readSummary(hash);
   if (cached) return cached;
@@ -111,19 +140,33 @@ async function summarizeFile(file: SourceFile, onEvent?: (event: NexusEvent) => 
     };
     await writeSummary(hash, summary);
     return summary;
-  } catch {
+  } catch (error) {
+    if (error instanceof NexusApiError) throw error;
     return { path: file.path, role: "other", summary: "", symbols: [] };
   }
 }
 
-export async function summarizeFiles({ files, onEvent, onProgress }: SummarizeOptions): Promise<FileSummary[]> {
+export async function summarizeFiles({ files, onEvent, onProgress }: SummarizeOptions): Promise<SummarizeResult> {
   const targets = files.slice(0, MAX_FILES);
   let done = 0;
+  let fallbackCount = 0;
+  const signal = { stopped: false };
 
-  return mapLimit(targets, CONCURRENCY, async (file) => {
-    const summary = await summarizeFile(file, onEvent);
-    done += 1;
-    onProgress?.(done, targets.length, file.path);
-    return summary;
-  });
+  const summaries = await mapLimit(
+    targets,
+    CONCURRENCY,
+    async (file) => {
+      const summary = await summarizeFile(file, onEvent);
+      done += 1;
+      onProgress?.(done, targets.length, file.path);
+      return summary;
+    },
+    signal,
+  );
+
+  for (const summary of summaries) {
+    if (summary.summary === "") fallbackCount += 1;
+  }
+
+  return { summaries, fallbackCount };
 }

@@ -35,4 +35,23 @@ describe("mapLimit", () => {
     expect(await mapLimit([], 8, async () => 1)).toEqual([]);
     expect(await mapLimit(["a", "b"], 50, async (item) => item.toUpperCase())).toEqual(["A", "B"]);
   });
+
+  it("stops starting new items once a failure marks the signal", async () => {
+    const signal = { stopped: false };
+    let visited = 0;
+    await expect(
+      mapLimit(
+        [1, 2, 3, 4],
+        1,
+        async (item) => {
+          visited += 1;
+          if (item === 2) throw new Error("boom");
+          return item;
+        },
+        signal,
+      ),
+    ).rejects.toThrow("boom");
+    expect(visited).toBe(2);
+    expect(signal.stopped).toBe(true);
+  });
 });

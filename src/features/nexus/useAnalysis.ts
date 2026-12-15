@@ -26,7 +26,13 @@ export function useAnalysis(owner: string, repo: string): AnalysisState {
       if (!active.current) return;
       try {
         const event = JSON.parse(raw.data) as NexusEvent;
-        setEvents((prev) => [event, ...prev]);
+        setEvents((prev) => {
+          const index = prev.findIndex((entry) => entry.id === event.id);
+          if (index === -1) return [event, ...prev];
+          const next = [...prev];
+          next[index] = event;
+          return next;
+        });
       } catch {
         return;
       }

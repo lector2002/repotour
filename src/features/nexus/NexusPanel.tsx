@@ -127,7 +127,14 @@ export function NexusPanel({ events, running, error }: { events: NexusEvent[]; r
             recorded run
           </span>
         ) : null}
-        {error ? <span className="text-xs text-text">{error}</span> : null}
+        {error ? (
+          <div
+            role="alert"
+            className="w-full rounded-lg border border-accent/40 bg-raised px-3 py-2 text-sm text-text"
+          >
+            {error}
+          </div>
+        ) : null}
       </div>
 
       <TotalsRow events={events} running={running} />

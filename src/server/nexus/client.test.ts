@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { APIError } from "openai";
 import { z } from "zod";
 import type { NexusEvent } from "@/contracts";
 
 const create = vi.fn();
 
-vi.mock("openai", () => ({
-  default: class {
-    chat = { completions: { create } };
-  },
-}));
+vi.mock("openai", async () => {
+  const actual = await vi.importActual<typeof import("openai")>("openai");
+  return {
+    default: class {
+      chat = { completions: { create } };
+    },
+    APIError: actual.APIError,
+  };
+});
 
-const { callJson, stripFences } = await import("./client");
+const clientModule = await import("./client");
+const { callJson, stripFences, NexusApiError, friendlyApiMessage } = clientModule;
 
 const schema = z.object({ role: z.string(), summary: z.string() });
 
@@ -48,6 +54,12 @@ describe("stripFences", () => {
   it("removes a json code fence", () => {
     expect(stripFences('```json\n{"a":1}\n```')).toBe('{"a":1}');
     expect(stripFences('{"a":1}')).toBe('{"a":1}');
+  });
+
+  it("extracts JSON wrapped in prose", async () => {
+    const wrapped = 'Sure! Here is the JSON you asked for:\n{"role":"core","summary":"ok"}\nLet me know if you need more.';
+    create.mockResolvedValueOnce(reply(wrapped));
+    await expect(callJson(base)).resolves.toEqual({ role: "core", summary: "ok" });
   });
 });
 
@@ -132,6 +144,42 @@ describe("callJson", () => {
     const { events, onEvent } = collect();
 
     await expect(callJson({ ...base, onEvent })).rejects.toThrow("socket hang up");
+    expect(events.map((event) => event.status)).toEqual(["running", "error"]);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries once after 1.5 s on a 5xx and then succeeds", async () => {
+    vi.useFakeTimers();
+    const failing = new APIError(503, undefined, "Service unavailable", undefined);
+    create.mockRejectedValueOnce(failing).mockResolvedValueOnce(reply('{"role":"core","summary":"ok"}'));
+    const { events, onEvent } = collect();
+
+    const pending = callJson({ ...base, onEvent });
+    await vi.advanceTimersByTimeAsync(1500);
+    const value = await pending;
+
+    expect(value.summary).toBe("ok");
+    expect(events.map((event) => event.status)).toEqual(["running", "retry", "done"]);
+    expect(create).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("does not retry a 4xx and throws a typed NexusApiError", async () => {
+    const body = { code: "usage_limit_reached", message: "capped", resets_in_seconds: 3690 };
+    create.mockRejectedValueOnce(new APIError(429, body, "429 capped", undefined));
+    const { events, onEvent } = collect();
+
+    let error: InstanceType<typeof NexusApiError> | null = null;
+    try {
+      await callJson({ ...base, onEvent });
+    } catch (cause) {
+      error = cause as InstanceType<typeof NexusApiError>;
+    }
+    expect(error).toBeInstanceOf(NexusApiError);
+    expect(error?.status).toBe(429);
+    expect(error?.code).toBe("usage_limit_reached");
+    expect(error?.resetsInSeconds).toBe(3690);
+    if (error) expect(friendlyApiMessage(error)).toBe("Nexus usage limit reached. Try again in 61 min.");
     expect(events.map((event) => event.status)).toEqual(["running", "error"]);
     expect(create).toHaveBeenCalledTimes(1);
   });

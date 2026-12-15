@@ -64,3 +64,7 @@ export function acquireJob(key: string): { job: Job; created: boolean } {
   jobs.set(key, job);
   return { job, created: true };
 }
+
+export function releaseJob(job: Job): void {
+  if (jobs.get(job.key) === job) jobs.delete(job.key);
+}
