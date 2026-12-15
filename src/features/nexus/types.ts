@@ -1,6 +1,6 @@
-import type { NexusEvent } from "@/contracts";
+import type { AnalysisErrorKind, NexusEvent } from "@/contracts";
 
-export type AnalysisStatus = "idle" | "running" | "done" | "error";
+export type AnalysisStatus = "idle" | "running" | "reconnecting" | "done" | "error";
 
 export type AnalysisProgress = { message: string; done: number; total: number };
 
@@ -9,6 +9,7 @@ export type AnalysisState = {
   progress: AnalysisProgress | null;
   status: AnalysisStatus;
   error: string | null;
+  errorKind: AnalysisErrorKind | null;
   sha: string | null;
 };
 

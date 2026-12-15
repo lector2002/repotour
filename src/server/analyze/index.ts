@@ -18,3 +18,4 @@ export { runFlows, type FlowsResult } from "./flows";
 export { runTourScript, type TourScriptResult } from "./tourScript";
 export { narrateStep, narrateSteps, type DepthResult } from "./depth";
 export { validateSpec, type ValidateInput } from "./validateSpec";
+export { classifyAnalysisError, EMPTY_REPO_MESSAGE, type ClassifiedError } from "./classifyError";

@@ -1,4 +1,4 @@
-import { withGithubTimeout } from "./net";
+import { githubStatusMessage, withGithubTimeout } from "./net";
 import type { HeadRef } from "./types";
 
 export const REFS_TIMEOUT_MS = 20_000;
@@ -47,7 +47,7 @@ export async function resolveHead(owner: string, repo: string): Promise<HeadRef>
       throw new RepoAccessError(owner, repo);
     }
     if (!response.ok) {
-      throw new Error(`GitHub refs request failed (${response.status})`);
+      throw new Error(githubStatusMessage(response.status) ?? `GitHub refs request failed (${response.status})`);
     }
     return parseHeadAdvertisement(await response.text());
   });

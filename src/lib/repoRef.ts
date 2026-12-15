@@ -4,7 +4,13 @@ export function parseRepoInput(input: string): { owner: string; repo: string } |
   const cleaned = input.trim().replace(/[?#].*$/, "").replace(/\/+$/, "");
   if (!cleaned) return null;
 
-  const withoutProtocol = cleaned.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
+  let rest = cleaned;
+  const scp = /^git@([^:/]+):(.+)$/i.exec(rest);
+  const ssh = /^ssh:\/\/git@([^/]+)\/(.+)$/i.exec(rest);
+  if (scp) rest = `${scp[1]}/${scp[2]}`;
+  else if (ssh) rest = `${ssh[1]}/${ssh[2]}`;
+
+  const withoutProtocol = rest.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
   const segments = withoutProtocol.split("/").filter(Boolean);
   const host = segments[0]?.toLowerCase();
   if (!host) return null;

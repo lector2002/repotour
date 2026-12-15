@@ -12,6 +12,16 @@ export const nexusStageSchema = z.enum([
 
 export const nexusStatusSchema = z.enum(["running", "done", "error", "retry"]);
 
+export const analysisErrorKindSchema = z.enum([
+  "cap",
+  "not-found",
+  "too-large",
+  "empty",
+  "github",
+  "network",
+  "other",
+]);
+
 export const nexusEventSchema = z.object({
   id: z.string(),
   stage: nexusStageSchema,
@@ -28,4 +38,5 @@ export const nexusEventSchema = z.object({
 
 export type NexusStage = z.infer<typeof nexusStageSchema>;
 export type NexusStatus = z.infer<typeof nexusStatusSchema>;
+export type AnalysisErrorKind = z.infer<typeof analysisErrorKindSchema>;
 export type NexusEvent = z.infer<typeof nexusEventSchema>;

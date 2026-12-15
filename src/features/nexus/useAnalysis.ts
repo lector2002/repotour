@@ -1,29 +1,37 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { NexusEvent } from "@/contracts";
+import type { AnalysisErrorKind, NexusEvent } from "@/contracts";
 import type { AnalysisProgress, AnalysisState, AnalysisStatus } from "./types";
+import { nextStatusOnStreamError } from "./streamStatus";
+
+const LOST_MESSAGE = "Connection lost. Reload to try again.";
 
 export function useAnalysis(owner: string, repo: string): AnalysisState {
   const [events, setEvents] = useState<NexusEvent[]>([]);
   const [progress, setProgress] = useState<AnalysisProgress | null>(null);
   const [status, setStatus] = useState<AnalysisStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<AnalysisErrorKind | null>(null);
   const [sha, setSha] = useState<string | null>(null);
   const active = useRef(true);
+  const statusRef = useRef<AnalysisStatus>("idle");
+  statusRef.current = status;
 
   useEffect(() => {
     active.current = true;
     setEvents([]);
+    setProgress(null);
     setStatus("running");
     setError(null);
+    setErrorKind(null);
     setSha(null);
-    setProgress(null);
 
     const source = new EventSource(`/api/analyze?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`);
 
     const onNexus = (raw: MessageEvent<string>) => {
       if (!active.current) return;
+      setStatus((current) => (current === "reconnecting" ? "running" : current));
       try {
         const event = JSON.parse(raw.data) as NexusEvent;
         setEvents((prev) => {
@@ -39,6 +47,7 @@ export function useAnalysis(owner: string, repo: string): AnalysisState {
     };
     const onProgressEvent = (raw: MessageEvent<string>) => {
       if (!active.current) return;
+      setStatus((current) => (current === "reconnecting" ? "running" : current));
       try {
         setProgress(JSON.parse(raw.data) as AnalysisProgress);
       } catch {
@@ -58,12 +67,16 @@ export function useAnalysis(owner: string, repo: string): AnalysisState {
     const onError = (raw: MessageEvent<string>) => {
       if (!active.current) return;
       let message = "Analysis failed.";
+      let kind: AnalysisErrorKind = "other";
       try {
-        message = (JSON.parse(raw.data) as { message: string }).message || message;
+        const parsed = JSON.parse(raw.data) as { message?: string; kind?: AnalysisErrorKind };
+        if (parsed.message) message = parsed.message;
+        if (parsed.kind) kind = parsed.kind;
       } catch {
         return;
       }
       setError(message);
+      setErrorKind(kind);
       setStatus("error");
       source.close();
     };
@@ -77,8 +90,12 @@ export function useAnalysis(owner: string, repo: string): AnalysisState {
         return;
       }
       if (!active.current) return;
-      setError("Connection lost.");
-      setStatus("error");
+      const next = nextStatusOnStreamError(source.readyState, statusRef.current);
+      setStatus(next);
+      if (next === "error") {
+        setError(LOST_MESSAGE);
+        setErrorKind("network");
+      }
     });
 
     return () => {
@@ -87,5 +104,5 @@ export function useAnalysis(owner: string, repo: string): AnalysisState {
     };
   }, [owner, repo]);
 
-  return { events, progress, status, error, sha };
+  return { events, progress, status, error, errorKind, sha };
 }

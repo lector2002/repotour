@@ -84,7 +84,7 @@ describe("watchdog", () => {
     vi.advanceTimersByTime(STALL_TIMEOUT_MS + 15_000);
 
     expect(first.job.status).toBe("error");
-    expect(seen.at(-1)).toEqual({ type: "error", message: STALL_MESSAGE });
+    expect(seen.at(-1)).toEqual({ type: "error", message: STALL_MESSAGE, kind: "other" });
     const second = acquireJob("owner/repo-stalled");
     expect(second.created).toBe(true);
     expect(second.job).not.toBe(first.job);

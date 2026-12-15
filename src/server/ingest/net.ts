@@ -1,4 +1,12 @@
 export const GITHUB_TIMEOUT_MESSAGE = "GitHub did not respond. Try again.";
+export const GITHUB_RATE_MESSAGE = "GitHub is limiting requests right now. Try again in a minute.";
+export const GITHUB_UNAVAILABLE_MESSAGE = "GitHub is not answering right now. Try again in a minute.";
+
+export function githubStatusMessage(status: number): string | null {
+  if (status === 403 || status === 429) return GITHUB_RATE_MESSAGE;
+  if (status >= 500) return GITHUB_UNAVAILABLE_MESSAGE;
+  return null;
+}
 
 function isTimeout(error: unknown): boolean {
   return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");

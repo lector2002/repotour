@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { stripInline } from "@/lib/inlineMarkdown";
 import {
   ADVANCE_GAP_MS,
   beatMs,
@@ -53,14 +54,15 @@ export function useNarration({
   }, []);
 
   useEffect(() => {
-    if (!playing || !text.trim()) {
+    const spoken = stripInline(text);
+    if (!playing || !spoken.trim()) {
       setTiming(IDLE);
       return;
     }
     const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
     const chosen = pickEnglishVoice(voicesRef.current);
     const canSpeak = Boolean(voice && synth && voicesRef.current.length > 0);
-    const duration = canSpeak ? estimateNarrationMs(text) : beatMs(text);
+    const duration = canSpeak ? estimateNarrationMs(spoken) : beatMs(spoken);
     setTiming({ beatMs: duration, startedAt: Date.now() });
     const timers: number[] = [];
     let advanced = false;
@@ -76,10 +78,10 @@ export function useNarration({
       else advanceRef.current();
     };
 
-    later(finish, fallbackNarrationMs(text));
+    later(finish, fallbackNarrationMs(spoken));
 
     if (canSpeak && synth) {
-      const utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(spoken);
       utterance.rate = 1.02;
       if (chosen) {
         utterance.voice = chosen;
@@ -91,7 +93,7 @@ export function useNarration({
         synth.cancel();
         synth.speak(utterance);
       } catch {
-        later(finish, estimateNarrationMs(text));
+        later(finish, estimateNarrationMs(spoken));
       }
     } else {
       later(finish, duration);

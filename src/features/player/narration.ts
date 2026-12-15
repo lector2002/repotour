@@ -19,11 +19,6 @@ export function fallbackNarrationMs(text: string): number {
   return estimateNarrationMs(text) * 2;
 }
 
-export function splitSentences(text: string): string[] {
-  const parts = text.match(/[^.!?]+[.!?]*/g) ?? [];
-  return parts.map((part) => part.trim()).filter(Boolean);
-}
-
 export function sentenceShares(sentences: string[]): number[] {
   const counts = sentences.map(countWords);
   const total = counts.reduce((sum, value) => sum + value, 0) || 1;

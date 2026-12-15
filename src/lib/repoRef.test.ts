@@ -49,6 +49,25 @@ describe("parseRepoInput", () => {
     expect(parseRepoInput("owner-1/repo.name_2")).toEqual({ owner: "owner-1", repo: "repo.name_2" });
   });
 
+  it("accepts scp-style SSH URLs", () => {
+    expect(parseRepoInput("git@github.com:owner/repo.git")).toEqual({ owner: "owner", repo: "repo" });
+    expect(parseRepoInput("git@github.com:expressjs/express")).toEqual({ owner: "expressjs", repo: "express" });
+  });
+
+  it("accepts ssh:// clone URLs", () => {
+    expect(parseRepoInput("ssh://git@github.com/owner/repo.git")).toEqual({ owner: "owner", repo: "repo" });
+    expect(parseRepoInput("ssh://git@github.com/pallets/flask")).toEqual({ owner: "pallets", repo: "flask" });
+  });
+
+  it("rejects SSH URLs on other hosts", () => {
+    expect(parseRepoInput("git@gitlab.com:owner/repo.git")).toBeNull();
+    expect(parseRepoInput("ssh://git@gitlab.com/owner/repo.git")).toBeNull();
+  });
+
+  it("rejects an scp-style URL without a repo segment", () => {
+    expect(parseRepoInput("git@github.com:owner")).toBeNull();
+  });
+
   it("rejects empty input", () => {
     expect(parseRepoInput("")).toBeNull();
     expect(parseRepoInput("   ")).toBeNull();

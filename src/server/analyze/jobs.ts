@@ -1,10 +1,10 @@
-import type { NexusEvent } from "@/contracts";
+import type { AnalysisErrorKind, NexusEvent } from "@/contracts";
 
 export type JobMessage =
   | { type: "nexus"; event: NexusEvent }
   | { type: "progress"; message: string; done: number; total: number }
   | { type: "done"; sha: string }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; kind: AnalysisErrorKind };
 
 export type JobListener = (message: JobMessage) => void;
 export type JobStatus = "running" | "done" | "error";
@@ -44,10 +44,10 @@ export class Job {
     this.listeners.clear();
   }
 
-  fail(message: string): void {
+  fail(message: string, kind: AnalysisErrorKind = "other"): void {
     if (this.status !== "running") return;
     this.status = "error";
-    this.push({ type: "error", message });
+    this.push({ type: "error", message, kind });
     this.stopWatchdog();
     this.listeners.clear();
   }

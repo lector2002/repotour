@@ -1,4 +1,5 @@
 import type { TourSpec, TourStep } from "@/contracts";
+import { stripInline } from "@/lib/inlineMarkdown";
 import type { Depth } from "@/features/player/types";
 
 export type TimelineSegmentKind = "intro" | "step" | "outro";
@@ -35,8 +36,8 @@ export const WORDS_PER_SECOND = 2.7;
 
 export function narrationForStep(step: TourStep, depth: Depth): string {
   const direct = step.narration[depth];
-  if (direct?.trim()) return direct;
-  return step.narration.developer || step.narration.beginner || step.narration.expert || "";
+  const raw = direct?.trim() ? direct : step.narration.developer || step.narration.beginner || step.narration.expert || "";
+  return stripInline(raw);
 }
 
 export function countWords(text: string): number {

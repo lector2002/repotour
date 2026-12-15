@@ -17,7 +17,7 @@ function frame(message: JobMessage): string {
     case "done":
       return `event: done\ndata: ${JSON.stringify({ sha: message.sha })}\n\n`;
     case "error":
-      return `event: error\ndata: ${JSON.stringify({ message: message.message })}\n\n`;
+      return `event: error\ndata: ${JSON.stringify({ message: message.message, kind: message.kind })}\n\n`;
   }
 }
 

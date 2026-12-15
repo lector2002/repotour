@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NexusEvent } from "@/contracts";
+import { parseInline } from "@/lib/inlineMarkdown";
 import { askQuestion, type AskAnswer, type AskRef } from "./ask";
 import type { Depth } from "./types";
 import { useReducedMotion } from "./useReducedMotion";
@@ -198,7 +199,23 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
                     <li key={entry.id} className="rounded-xl border border-border/60 bg-raised/40 px-3 py-2.5">
                       <p className="mb-1.5 text-xs text-muted">“{entry.question}”</p>
                       <p data-ask-answer className="text-sm leading-relaxed text-text">
-                        {entry.answer}
+                        {parseInline(entry.answer).map((segment, index) => {
+                          if (segment.kind === "code") {
+                            return (
+                              <code key={index} className="rounded bg-raised px-1 font-mono text-[0.92em]">
+                                {segment.value}
+                              </code>
+                            );
+                          }
+                          if (segment.kind === "strong") {
+                            return (
+                              <strong key={index} className="font-semibold">
+                                {segment.value}
+                              </strong>
+                            );
+                          }
+                          return <span key={index}>{segment.value}</span>;
+                        })}
                       </p>
                       <RefChips refs={entry.refs} onRef={onRef} />
                       <MetaLine event={entry.event} />

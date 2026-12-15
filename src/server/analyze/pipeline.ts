@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { FileSummary, ImportEdge, NexusEvent, RepoMeta, SourceFile, TourSpec, TourStep } from "@/contracts";
 import { ingestLocal, ingestRepo } from "@/server/ingest";
-import { NexusApiError, friendlyApiMessage } from "@/server/nexus/client";
+import { classifyAnalysisError, EMPTY_REPO_MESSAGE } from "./classifyError";
+import { NexusApiError } from "@/server/nexus/client";
 import { runArchitecture } from "./architecture";
 import { narrateSteps } from "./depth";
 import { summarizeFiles } from "./fileSummaries";
@@ -121,6 +122,7 @@ async function runJob(job: Job, source: AnalysisSource): Promise<void> {
       : await ingestLocal(source.name, { onProgress });
 
   const { owner, repo, sha } = result.meta;
+  if (result.files.length === 0) throw new Error(EMPTY_REPO_MESSAGE);
   if (await hasTour(owner, repo, sha)) {
     await replay(job, result.meta);
     return;
@@ -273,12 +275,8 @@ export function startAnalysis(source: AnalysisSource): Job {
   if (created) {
     runJob(job, source)
       .catch((error: unknown) => {
-        if (error instanceof NexusApiError) {
-          job.fail(friendlyApiMessage(error));
-          return;
-        }
-        const message = error instanceof Error ? error.message : String(error);
-        job.fail(message || "Analysis failed. Try again.");
+        const { kind, message } = classifyAnalysisError(error);
+        job.fail(message, kind);
       })
       .finally(() => releaseJob(job));
   }

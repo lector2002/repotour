@@ -9,6 +9,7 @@ import { useAnalysis } from "@/features/nexus/useAnalysis";
 const STATUS_LABEL: Record<string, string> = {
   idle: "Starting",
   running: "Analyzing",
+  reconnecting: "Reconnecting…",
   done: "Analysis complete",
   error: "Analysis stopped",
 };
@@ -25,7 +26,7 @@ export function AnalysisView({
   hold?: boolean;
 }) {
   const { events, progress, status, error } = useAnalysis(owner, repo);
-  const running = status === "idle" || status === "running";
+  const running = status === "idle" || status === "running" || status === "reconnecting";
 
   useEffect(() => {
     if (status === "done" && !hold) onDone?.();

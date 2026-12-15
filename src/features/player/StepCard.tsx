@@ -1,11 +1,41 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { sentenceShares, splitSentences } from "./narration";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { parseInline, segmentsText, splitInlineSentences, type InlineSegment } from "@/lib/inlineMarkdown";
+import { sentenceShares } from "./narration";
 import { DEPTH_LABEL, type Depth } from "./types";
 import { useBeatProgress } from "./useBeatProgress";
 import { useReducedMotion } from "./useReducedMotion";
+
+function SegmentRun({ segments }: { segments: InlineSegment[] }) {
+  return (
+    <>
+      {segments.map((segment, index) => {
+        if (segment.kind === "code") {
+          return (
+            <code key={index} className="rounded bg-raised px-1 font-mono text-[0.92em]">
+              {segment.value}
+            </code>
+          );
+        }
+        if (segment.kind === "strong") {
+          return (
+            <strong key={index} className="font-semibold">
+              {segment.value}
+            </strong>
+          );
+        }
+        return <span key={index}>{segment.value}</span>;
+      })}
+    </>
+  );
+}
+
+function Segments({ text }: { text: string }) {
+  const segments = useMemo(() => parseInline(text), [text]);
+  return <SegmentRun segments={segments} />;
+}
 
 type Props = {
   moduleName: string;
@@ -75,7 +105,8 @@ export function StepCard({
   }, [measure, stepIndex, depth, narration]);
 
   const reveal = playing && !reduced;
-  const sentences = reveal ? splitSentences(narration) : [];
+  const sentenceSegments = reveal ? splitInlineSentences(narration) : [];
+  const sentences = reveal ? sentenceSegments.map(segmentsText) : [];
   const shares = reveal ? sentenceShares(sentences) : [];
   let boundary = 0;
   const activeIndex = reveal
@@ -112,17 +143,16 @@ export function StepCard({
             className={`text-sm leading-relaxed text-muted ${expanded ? "" : "max-h-[8.125em] overflow-hidden lg:max-h-none"}`}
           >
             {reveal
-              ? sentences.map((sentence, index) => (
+              ? sentenceSegments.map((segments, index) => (
                   <span
                     key={index}
                     className={index === spoken ? "text-text" : undefined}
                     style={index > spoken ? { opacity: 0.35 } : undefined}
                   >
-                    {sentence}
-                    {index < sentences.length - 1 ? " " : ""}
+                    <SegmentRun segments={segments} />
                   </span>
                 ))
-              : narration}
+              : <Segments text={narration} />}
           </motion.p>
         </AnimatePresence>
         {canExpand || expanded ? (

@@ -1,6 +1,6 @@
 import { entries } from "tar";
 import { MAX_FILE_BYTES, capMarkdown, skipReason } from "./filters";
-import { withGithubTimeout } from "./net";
+import { githubStatusMessage, withGithubTimeout } from "./net";
 import { normalizePath } from "./paths";
 import type { ProgressFn, SourceCandidate } from "./types";
 
@@ -32,7 +32,7 @@ export async function downloadTarball(
     const response = await fetch(url, { redirect: "follow", signal });
     if (response.status === 404) throw new Error("Repo not found or private");
     if (!response.ok || !response.body) {
-      throw new Error(`Tarball download failed (${response.status})`);
+      throw new Error(githubStatusMessage(response.status) ?? `Tarball download failed (${response.status})`);
     }
 
     const collected: SourceCandidate[] = [];

@@ -8,6 +8,7 @@ import {
   OUTRO_MS,
   buildTimeline,
   countWords,
+  narrationForStep,
   pickStepIndexes,
   segmentAt,
   stepDurationMs,
@@ -59,6 +60,24 @@ describe("countWords", () => {
   it("counts words and ignores blank text", () => {
     expect(countWords("  a b   c ")).toBe(3);
     expect(countWords("   ")).toBe(0);
+  });
+});
+
+describe("narrationForStep", () => {
+  it("strips inline Markdown markers from the chosen depth", () => {
+    const step = {
+      id: "s",
+      title: "Step",
+      moduleId: "core",
+      file: "src/core.ts",
+      lines: [1, 2] as [number, number],
+      narration: {
+        beginner: "Plain beginner.",
+        developer: "Call `Object.defineProperty` and **bold** here.",
+        expert: "Expert.",
+      },
+    };
+    expect(narrationForStep(step, "developer")).toBe("Call Object.defineProperty and bold here.");
   });
 });
 

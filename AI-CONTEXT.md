@@ -35,6 +35,16 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - 2026-12-15: Summary cache stores the original call (model, tokens, ms); entries without it are re-called. Replays show every call.
 - 2026-12-15: Owner: open models only, routed by Nexus Auto. Do not add closed-model keys or change routing.
 
+## Visual direction: "Annotated source" (round 3, 2026-12-15)
+One direction for every screen (landing, analysis, status, 404, player, drawer, dialogs, video canvas). A dark editor that reads like annotated source: graphite surfaces, warm-white text, one accent for one job (the current step and the one primary action), code as the hero. No glows, no neon, no glass.
+- Signature: the line-number gutter. Mono gutter numerals mark position on every screen: landing "01 Paste a repo / 02 Nexus reads it / 03 Take the tour", analysis stages "01 Read files / 02 Map modules / 03 Write the tour", the player step number ("06") beside the step title.
+- Type: display "Instrument Sans" 600 (headings, tracking -0.02em), body Inter 400 16/1.6, JetBrains Mono for code, paths, numbers and data only. Scale 12 / 14 / 16 / 20 / 28 / 40 / 64 px; nothing under 12 px; at most 4 sizes per screen; labels in sentence case, no ALL-CAPS micro-labels.
+- Colour roles: bg #0a0c10; panel #11151b; overlay #171c24; hairline #232a35; overlay border #2e3744; text #e8ecf1; secondary #a2adba; tertiary #6b7686; accent #5eead4 (at most about 10% of a screen); error #f87171; recorded/warning #fbbf24; success #4ade80; second routed model #a78bfa. Syntax colours unchanged.
+- Spacing 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64; page gutters 24 desktop, 16 phone; panel padding 20 desktop, 16 phone.
+- Surfaces: three levels only (page, panel, overlay); radii 8 controls, 12 panels, 16 overlays; panels use an inset hairline, not a border; shadow only on overlays (0 16px 48px rgba(0,0,0,.6)); at most two levels of nesting; a 24 px dot grid at 4% on the map and the landing background.
+- Motion: 120 ms (hover, press), 240 ms (panel swap), 480 ms (map camera), one easing cubic-bezier(0.22,1,0.36,1); transform and opacity only; no global transition, no looping animation except the landing preview and streaming rows; reduced motion is instant.
+- Tap targets: 44 px for primary controls on phone, 24 px minimum for anything clickable.
+
 ## Avoid
 - Never read or print `.env.local`. Public repo: github.com/lector2002/repotour (`origin`, branch `main`); push as lector2002 with `GH_TOKEN=$(gh auth token -u lector2002)` and `-c credential.helper= -c "credential.helper=!gh auth git-credential"`; never switch the active gh account.
 - No code copied from earlier projects (buildathon rule).
