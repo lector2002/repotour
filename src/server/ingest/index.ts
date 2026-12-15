@@ -27,6 +27,7 @@ export {
   topRanked,
   type RankInput,
 } from "./rank";
+export { isCiOrHiddenPath, isCodePath, isConfigPath, isSourcePath, isSupportPath, isTestPath } from "./classify";
 export { readLocalSource } from "./local";
 export { CACHE_ROOT, HEAD_TTL_MS, cacheDir, readCache, readHeadCache, writeCache, writeHeadCache } from "./cache";
 export { assembleBundle, ingestLocal, ingestRepo } from "./ingest";

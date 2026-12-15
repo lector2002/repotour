@@ -1,24 +1,19 @@
 import type { ImportEdge } from "@/contracts";
+import {
+  MAIN_SOURCE_DIRS,
+  directoryPenalty,
+  isSourcePath,
+  isSupportPath,
+} from "./classify";
 import { basename, depthOf, extensionOf } from "./paths";
+
+export { directoryPenalty, isCiOrHiddenPath, isConfigPath, isSourcePath, isSupportPath, isTestPath } from "./classify";
 
 export const MAX_RANKED_FILES = 400;
 
 const ROOT_ENTRY_NAMES = new Set(["main", "app", "server", "cli", "index"]);
-const TEST_DIRS = new Set([
-  "test",
-  "tests",
-  "__tests__",
-  "spec",
-  "specs",
-  "e2e",
-  "examples",
-  "example",
-  "samples",
-  "fixtures",
-  "benchmarks",
-  "bench",
-]);
-const DOC_DIRS = new Set(["docs", "doc", "documentation"]);
+
+const SOURCE_BASE_BONUS = 20;
 
 type PackageJson = { main?: unknown; module?: unknown; bin?: unknown; exports?: unknown };
 
@@ -60,24 +55,31 @@ export function packageEntryTargets(content: string | undefined): Set<string> {
   return targets;
 }
 
-export function isTestPath(filePath: string): boolean {
-  const name = basename(filePath).toLowerCase();
-  if (/\.(test|spec)\.[a-z]+$/.test(name)) return true;
-  if (/^test_.+\.py$/.test(name) || /^conftest\.py$/.test(name)) return true;
-  if (/_test\.go$/.test(name) || /_test\.rb$/.test(name)) return true;
-  const segments = filePath.toLowerCase().split("/").slice(0, -1);
-  return segments.some((segment) => TEST_DIRS.has(segment));
+function mainPackageDir(paths: string[]): string {
+  const counts = new Map<string, number>();
+  for (const filePath of paths) {
+    if (!isSourcePath(filePath)) continue;
+    const top = filePath.includes("/") ? (filePath.split("/")[0] ?? "") : "";
+    counts.set(top, (counts.get(top) ?? 0) + 1);
+  }
+  let best = "";
+  let bestCount = 0;
+  for (const [dir, count] of counts) {
+    if (count > bestCount || (count === bestCount && dir < best)) {
+      best = dir;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
-function isDocPath(filePath: string): boolean {
-  const segments = filePath.toLowerCase().split("/").slice(0, -1);
-  return segments.some((segment) => DOC_DIRS.has(segment));
-}
-
-export function directoryPenalty(filePath: string): number {
-  if (isTestPath(filePath)) return -60;
-  if (isDocPath(filePath)) return -25;
-  return 0;
+export function sourceBaseBonus(filePath: string, packageDir: string): number {
+  if (!isSourcePath(filePath)) return 0;
+  const depth = depthOf(filePath);
+  const top = depth === 0 ? "" : (filePath.split("/")[0] ?? "");
+  if (top === packageDir) return SOURCE_BASE_BONUS * 2;
+  if (MAIN_SOURCE_DIRS.has(top)) return SOURCE_BASE_BONUS;
+  return SOURCE_BASE_BONUS / 2;
 }
 
 export function readmeBonus(filePath: string): number {
@@ -99,10 +101,11 @@ function topInitPath(paths: string[]): string | null {
 type EntryContext = {
   packageTargets: Set<string>;
   topInit: string | null;
+  packageDir: string;
 };
 
 function entryBonus(filePath: string, ctx: EntryContext): number {
-  if (directoryPenalty(filePath) < 0) return 0;
+  if (isSupportPath(filePath)) return 0;
   const name = basename(filePath).toLowerCase();
   const stem = extensionOf(filePath) ? name.slice(0, name.lastIndexOf(".")) : name;
   const depth = depthOf(filePath);
@@ -116,7 +119,10 @@ function entryBonus(filePath: string, ctx: EntryContext): number {
 
 function inDegrees(edges: ImportEdge[]): Map<string, number> {
   const map = new Map<string, number>();
-  for (const edge of edges) map.set(edge.to, (map.get(edge.to) ?? 0) + 1);
+  for (const edge of edges) {
+    if (isSupportPath(edge.from)) continue;
+    map.set(edge.to, (map.get(edge.to) ?? 0) + 1);
+  }
   return map;
 }
 
@@ -131,6 +137,7 @@ export function scoreFile(filePath: string, ctx: EntryContext, inDegree: number)
     entryBonus(filePath, ctx) +
     3 * inDegree +
     readmeBonus(filePath) +
+    sourceBaseBonus(filePath, ctx.packageDir) +
     directoryPenalty(filePath) -
     2 * depthOf(filePath)
   );
@@ -138,7 +145,11 @@ export function scoreFile(filePath: string, ctx: EntryContext, inDegree: number)
 
 export function rankFiles(input: RankInput): Map<string, number> {
   const packageTargets = packageEntryTargets(input.content.get("package.json"));
-  const ctx: EntryContext = { packageTargets, topInit: topInitPath(input.paths) };
+  const ctx: EntryContext = {
+    packageTargets,
+    topInit: topInitPath(input.paths),
+    packageDir: mainPackageDir(input.paths),
+  };
   const degrees = inDegrees(input.edges);
   const scored = new Map<string, number>();
   for (const filePath of input.paths) {
@@ -147,37 +158,15 @@ export function rankFiles(input: RankInput): Map<string, number> {
   return scored;
 }
 
-const CODE_EXTENSIONS = new Set([
-  "ts",
-  "tsx",
-  "js",
-  "jsx",
-  "mjs",
-  "cjs",
-  "py",
-  "go",
-  "rs",
-  "java",
-  "rb",
-  "php",
-  "c",
-  "h",
-  "cpp",
-  "cs",
-  "kt",
-  "swift",
-  "scala",
-]);
-
-function tieBreakRank(filePath: string): number {
-  const name = basename(filePath);
-  if (name.startsWith(".")) return 3;
-  return CODE_EXTENSIONS.has(extensionOf(filePath)) ? 0 : isMarkdownLike(filePath) ? 2 : 1;
-}
-
 function isMarkdownLike(filePath: string): boolean {
   const ext = extensionOf(filePath);
   return ext === "md" || ext === "mdx" || ext === "rst";
+}
+
+function tieBreakRank(filePath: string): number {
+  if (isSupportPath(filePath)) return 3;
+  if (isSourcePath(filePath)) return 0;
+  return isMarkdownLike(filePath) ? 2 : 1;
 }
 
 export function topRanked(scores: Map<string, number>, limit = MAX_RANKED_FILES): string[] {

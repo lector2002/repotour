@@ -39,9 +39,10 @@ describe("ranking", () => {
       { from: "a.ts", to: "b.ts" },
       { from: "c.ts", to: "b.ts" },
     ];
-    const scores = score(["a.ts", "b.ts", "c.ts"], {}, edges);
-    expect(scores.get("b.ts")).toBe(6);
-    expect(scores.get("a.ts")).toBe(0);
+    const withEdges = score(["a.ts", "b.ts", "c.ts"], {}, edges);
+    const withoutEdges = score(["a.ts", "b.ts", "c.ts"], {});
+    expect((withEdges.get("b.ts") ?? 0) - (withoutEdges.get("b.ts") ?? 0)).toBe(6);
+    expect(withEdges.get("a.ts")).toBe(withoutEdges.get("a.ts"));
   });
 
   it("boosts a root README", () => {
@@ -75,7 +76,8 @@ describe("ranking", () => {
   it("recognizes Python entry points", () => {
     const scores = score(["pkg/__init__.py", "pkg/core.py", "setup.py", "pkg/__main__.py"]);
     expect(scores.get("pkg/__main__.py")).toBeGreaterThan(scores.get("pkg/core.py") ?? 0);
-    expect(scores.get("setup.py")).toBeGreaterThan(scores.get("pkg/core.py") ?? 0);
+    expect(scores.get("pkg/__init__.py")).toBeGreaterThan(scores.get("pkg/core.py") ?? 0);
+    expect(scores.get("setup.py")).toBeGreaterThan(0);
   });
 
   it("keeps at most 400 files", () => {
@@ -93,5 +95,119 @@ describe("ranking", () => {
     const ranked = topRanked(score(["main.go", "config.yaml", ".golangci.yml", "notes.md"]));
     expect(ranked[0]).toBe("main.go");
     expect(ranked.indexOf("config.yaml")).toBeLessThan(ranked.indexOf(".golangci.yml"));
+  });
+});
+
+describe("ranking: support files do not vote", () => {
+  const supportImporters = [
+    "test/app.js",
+    "test/app.test.js",
+    "test/support/utils.js",
+    "examples/hello/index.js",
+    "examples/mvc/db.js",
+    "docs/guide.js",
+  ];
+
+  it("ignores in-degree from tests, examples, and docs", () => {
+    const edges: ImportEdge[] = supportImporters.map((from) => ({ from, to: "lib/application.js" }));
+    const withEdges = score(["lib/application.js", ...supportImporters], {}, edges);
+    const withoutEdges = score(["lib/application.js", ...supportImporters], {});
+    expect(withEdges.get("lib/application.js")).toBe(withoutEdges.get("lib/application.js"));
+  });
+
+  it("still counts in-degree from real source files", () => {
+    const edges: ImportEdge[] = [
+      { from: "lib/express.js", to: "lib/application.js" },
+      { from: "index.js", to: "lib/application.js" },
+    ];
+    const scores = score(["lib/application.js", "lib/express.js", "index.js"], {}, edges);
+    expect(scores.get("lib/application.js")).toBeGreaterThanOrEqual(6);
+  });
+
+  it("reproduces the express regression: core lib files outrank the test-fed entry", () => {
+    const paths = [
+      "index.js",
+      "lib/application.js",
+      "lib/express.js",
+      "lib/request.js",
+      "lib/response.js",
+      "lib/utils.js",
+      "test/app.js",
+      "test/app.locals.js",
+      "test/support/utils.js",
+      "examples/hello/index.js",
+      ".github/workflows/ci.yml",
+    ];
+    const edges: ImportEdge[] = paths
+      .filter((p) => p.startsWith("test/") || p.startsWith("examples/"))
+      .map((from) => ({ from, to: "index.js" }));
+    edges.push({ from: "lib/express.js", to: "lib/application.js" });
+
+    const scores = score(paths, {}, edges);
+    const ranked = topRanked(scores);
+    const top10 = ranked.slice(0, 10);
+
+    expect(top10).toEqual(
+      expect.arrayContaining(["lib/application.js", "lib/express.js", "lib/request.js", "lib/response.js"]),
+    );
+    expect(ranked.indexOf("index.js")).toBeLessThan(ranked.indexOf("test/app.js"));
+    expect(ranked.indexOf(".github/workflows/ci.yml")).toBeGreaterThan(ranked.indexOf("test/app.js"));
+  });
+
+  it("keeps every source file above every test, example, and CI file", () => {
+    const paths = [
+      "lib/a.js",
+      "lib/b.js",
+      "src/c.ts",
+      "test/a.test.js",
+      "tests/b.py",
+      "examples/x/main.js",
+      "docs/y.ts",
+      ".github/workflows/ci.yml",
+      ".eslintrc.yml",
+    ];
+    const ranked = topRanked(score(paths));
+    const lastSource = Math.max(
+      ...["lib/a.js", "lib/b.js", "src/c.ts"].map((p) => ranked.indexOf(p)),
+    );
+    const firstSupport = Math.min(
+      ...["test/a.test.js", "tests/b.py", "examples/x/main.js", "docs/y.ts", ".github/workflows/ci.yml", ".eslintrc.yml"].map(
+        (p) => ranked.indexOf(p),
+      ),
+    );
+    expect(lastSource).toBeLessThan(firstSupport);
+  });
+});
+
+describe("ranking: CI and config files sink", () => {
+  it("penalizes .github, dotfiles, and CI configs", () => {
+    expect(directoryPenalty(".github/workflows/ci.yml")).toBeLessThan(-50);
+    expect(directoryPenalty(".eslintrc.yml")).toBeLessThan(-50);
+    expect(directoryPenalty("Jenkinsfile")).toBeLessThan(-50);
+    expect(directoryPenalty(".travis.yml")).toBeLessThan(-50);
+  });
+
+  it("ranks a core source file above package.json and CI configs", () => {
+    const scores = score(["lib/core.js", "package.json", ".github/workflows/ci.yml", ".eslintrc.yml"]);
+    const ranked = topRanked(scores);
+    expect(ranked[0]).toBe("lib/core.js");
+  });
+});
+
+describe("ranking: source base bonus", () => {
+  it("gives code under the main package dir a bonus over loose config", () => {
+    const scores = score(["lib/core.js", "config.yaml", "webpack.config.js"]);
+    expect(scores.get("lib/core.js")).toBeGreaterThan(scores.get("config.yaml") ?? 0);
+    expect(scores.get("lib/core.js")).toBeGreaterThan(scores.get("webpack.config.js") ?? 0);
+  });
+
+  it("gives code under src/ a bonus too", () => {
+    const scores = score(["src/core.ts", "tsconfig.json"]);
+    expect(scores.get("src/core.ts")).toBeGreaterThan(scores.get("tsconfig.json") ?? 0);
+  });
+
+  it("gives no source bonus to tests, examples, docs, or CI", () => {
+    const scores = score(["test/core.ts", "examples/core.ts", "docs/core.ts", ".github/core.ts"]);
+    for (const value of scores.values()) expect(value).toBeLessThan(0);
   });
 });
