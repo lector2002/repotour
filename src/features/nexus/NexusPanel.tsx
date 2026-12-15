@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import type { NexusEvent } from "@/contracts";
 import { computeTotals, elapsedMs, formatDuration, formatTokens, modelCounts } from "./totals";
@@ -25,10 +25,8 @@ function StatusIcon({ status }: { status: NexusEvent["status"] }) {
 function EventRow({ event }: { event: NexusEvent }) {
   return (
     <motion.li
-      layout
-      initial={{ opacity: 0, y: -8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       data-nexus-event={event.stage}
       data-status={event.status}
@@ -158,11 +156,9 @@ export function NexusPanel({ events, running, error }: { events: NexusEvent[]; r
       <div>
         <h3 className="mb-2 text-[10px] uppercase tracking-wide text-muted">Events</h3>
         <ul className="flex max-h-80 flex-col gap-1.5 overflow-y-auto">
-          <AnimatePresence initial={false}>
-            {events.slice(0, 80).map((event) => (
-              <EventRow key={event.id} event={event} />
-            ))}
-          </AnimatePresence>
+          {events.slice(0, 80).map((event) => (
+            <EventRow key={event.id} event={event} />
+          ))}
         </ul>
         {events.length === 0 ? <p className="text-xs text-muted">Waiting for the first event…</p> : null}
       </div>

@@ -81,7 +81,10 @@ async function replay(job: Job, meta: RepoMeta): Promise<void> {
 
 async function runJob(job: Job, source: AnalysisSource): Promise<void> {
   const messages: Array<{ text: string; at: number }> = [];
-  const onProgress = (text: string) => messages.push({ text, at: Date.now() });
+  const onProgress = (text: string) => {
+    messages.push({ text, at: Date.now() });
+    job.touch();
+  };
 
   const result =
     source.kind === "github"

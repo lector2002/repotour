@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NexusEvent } from "@/contracts";
-import { acquireJob, Job, type JobMessage } from "./jobs";
+import { acquireJob, Job, releaseJob, STALL_MESSAGE, STALL_TIMEOUT_MS, type JobMessage } from "./jobs";
 
 const event: NexusEvent = {
   id: "e1",
@@ -55,5 +55,50 @@ describe("acquireJob", () => {
     const second = acquireJob("owner/repo-two");
     expect(second.created).toBe(true);
     expect(second.job).not.toBe(first.job);
+  });
+
+  it("does not block the next request with a failed job", () => {
+    const first = acquireJob("owner/repo-failed");
+    const seen: JobMessage[] = [];
+    first.job.subscribe((message) => seen.push(message));
+    first.job.fail("Analysis failed.");
+    const second = acquireJob("owner/repo-failed");
+    expect(second.created).toBe(true);
+    expect(second.job).not.toBe(first.job);
+    expect(seen.map((message) => message.type)).toEqual(["error"]);
+    releaseJob(second.job);
+  });
+});
+
+describe("watchdog", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("fails and replaces a stalled job", () => {
+    vi.useFakeTimers();
+    const first = acquireJob("owner/repo-stalled");
+    const seen: JobMessage[] = [];
+    first.job.subscribe((message) => seen.push(message));
+
+    vi.advanceTimersByTime(STALL_TIMEOUT_MS + 15_000);
+
+    expect(first.job.status).toBe("error");
+    expect(seen.at(-1)).toEqual({ type: "error", message: STALL_MESSAGE });
+    const second = acquireJob("owner/repo-stalled");
+    expect(second.created).toBe(true);
+    expect(second.job).not.toBe(first.job);
+    releaseJob(second.job);
+  });
+
+  it("keeps a job alive while it publishes", () => {
+    vi.useFakeTimers();
+    const { job } = acquireJob("owner/repo-busy");
+    vi.advanceTimersByTime(STALL_TIMEOUT_MS - 20_000);
+    job.publish({ type: "nexus", event });
+    vi.advanceTimersByTime(STALL_TIMEOUT_MS - 20_000);
+    expect(job.status).toBe("running");
+    job.finish("sha");
+    expect(job.status).toBe("done");
   });
 });

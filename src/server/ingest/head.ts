@@ -1,4 +1,7 @@
+import { withGithubTimeout } from "./net";
 import type { HeadRef } from "./types";
+
+export const REFS_TIMEOUT_MS = 20_000;
 
 const HEAD_REF_RE = /^([0-9a-f]{40})\s+HEAD(?:\u0000|\s|$)/;
 const SYMREF_RE = /symref=HEAD:refs\/heads\/(\S+)/;
@@ -34,17 +37,20 @@ export class RepoAccessError extends Error {
 
 export async function resolveHead(owner: string, repo: string): Promise<HeadRef> {
   const url = `https://github.com/${owner}/${repo}.git/info/refs?service=git-upload-pack`;
-  const response = await fetch(url, {
-    headers: { Accept: "application/x-git-upload-pack-advertisement" },
-    redirect: "follow",
+  const head = await withGithubTimeout(REFS_TIMEOUT_MS, async (signal) => {
+    const response = await fetch(url, {
+      headers: { Accept: "application/x-git-upload-pack-advertisement" },
+      redirect: "follow",
+      signal,
+    });
+    if (response.status === 401 || response.status === 404) {
+      throw new RepoAccessError(owner, repo);
+    }
+    if (!response.ok) {
+      throw new Error(`GitHub refs request failed (${response.status})`);
+    }
+    return parseHeadAdvertisement(await response.text());
   });
-  if (response.status === 401 || response.status === 404) {
-    throw new RepoAccessError(owner, repo);
-  }
-  if (!response.ok) {
-    throw new Error(`GitHub refs request failed (${response.status})`);
-  }
-  const head = parseHeadAdvertisement(await response.text());
   if (!head || !head.sha) throw new RepoAccessError(owner, repo);
   return head;
 }

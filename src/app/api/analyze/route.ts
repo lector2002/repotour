@@ -5,6 +5,9 @@ import type { JobMessage } from "@/server/analyze";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const HEARTBEAT_MS = 15_000;
+const HEARTBEAT_FRAME = ": ping\n\n";
+
 function frame(message: JobMessage): string {
   switch (message.type) {
     case "nexus":
@@ -28,6 +31,7 @@ export function GET(request: Request): Response {
   const encoder = new TextEncoder();
   const job = startAnalysis(source);
   let unsubscribe: (() => void) | null = null;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
   let closed = false;
 
   const stream = new ReadableStream<Uint8Array>({
@@ -36,10 +40,20 @@ export function GET(request: Request): Response {
         if (closed) return;
         closed = true;
         unsubscribe?.();
+        if (heartbeat) clearInterval(heartbeat);
+        heartbeat = null;
         try {
           controller.close();
         } catch {
           return;
+        }
+      };
+      const send = (text: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(text));
+        } catch {
+          close();
         }
       };
       unsubscribe = job.subscribe((message) => {
@@ -52,11 +66,16 @@ export function GET(request: Request): Response {
         }
         if (message.type === "done" || message.type === "error") close();
       });
+      const timer = setInterval(() => send(HEARTBEAT_FRAME), HEARTBEAT_MS);
+      timer.unref?.();
+      heartbeat = timer;
       request.signal.addEventListener("abort", close);
     },
     cancel() {
       closed = true;
       unsubscribe?.();
+      if (heartbeat) clearInterval(heartbeat);
+      heartbeat = null;
     },
   });
 
