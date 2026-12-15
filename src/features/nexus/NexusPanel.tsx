@@ -56,12 +56,17 @@ function EventRow({
             <span className="max-w-24 truncate font-mono">{event.model}</span>
           </span>
         ) : null}
-        {event.cached ? <span className="shrink-0 text-xs text-tertiary">cached</span> : null}
       </span>
-      <span className="w-12 shrink-0 text-right font-mono text-xs tabular-nums whitespace-nowrap text-muted">
+      <span
+        title="tokens"
+        className="w-12 shrink-0 text-right font-mono text-xs tabular-nums whitespace-nowrap text-muted"
+      >
         {event.completionTokens ? formatTokens(event.completionTokens) : ""}
       </span>
-      <span className="w-14 shrink-0 text-right font-mono text-xs tabular-nums whitespace-nowrap text-muted">
+      <span
+        title="time"
+        className="w-14 shrink-0 text-right font-mono text-xs tabular-nums whitespace-nowrap text-muted"
+      >
         {event.ms !== undefined ? formatDuration(event.ms) : ""}
       </span>
     </motion.li>
@@ -111,14 +116,18 @@ function ModelBar({ events }: { events: NexusEvent[] }) {
 export function NexusPanel({
   events,
   running,
+  replayDone = null,
 }: {
   events: NexusEvent[];
   running: boolean;
   error?: string | null;
+  replayDone?: number | null;
 }) {
   const rows = dedupeEvents(events);
   const totals = computeTotals(rows);
   const models = modelCounts(rows).length;
+  const cacheNote = rows.find((event) => event.cached || event.label.startsWith("Cache hit"))?.label ?? null;
+  const listed = rows.filter((event) => event.stage !== "ingest" && event.cached !== true);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -129,6 +138,7 @@ export function NexusPanel({
 
   const seconds = (elapsedMs(totals, now) / 1000).toFixed(1);
   const dominant = modelCounts(rows)[0]?.model ?? null;
+  const shownCalls = replayDone !== null ? replayDone : totals.calls;
 
   return (
     <section
@@ -145,8 +155,8 @@ export function NexusPanel({
       ) : null}
 
       <div>
-        <p className="font-display text-xl font-semibold tracking-[-0.02em] text-text">
-          {totals.calls} calls, {models} open models, {seconds} s
+        <p className="font-display text-xl font-semibold text-text">
+          {shownCalls} calls, {models} open models, {seconds} s
         </p>
         <p className="mt-1 text-sm text-muted">Open models only, routed by Nexus Auto.</p>
         <p className="mt-2 flex flex-wrap gap-x-4 font-mono text-xs text-muted">
@@ -158,13 +168,18 @@ export function NexusPanel({
       <ModelBar events={rows} />
 
       <div className="flex flex-col">
-        <h3 className="mb-1 text-xs text-tertiary">Calls</h3>
+        {cacheNote ? <p className="mb-1 truncate font-mono text-xs text-tertiary">{cacheNote}</p> : null}
+        <div className="mb-1 flex items-center gap-3 text-xs text-tertiary">
+          <span className="min-w-0 flex-1">Call</span>
+          <span className="w-12 shrink-0 text-right">Tokens</span>
+          <span className="w-14 shrink-0 text-right">Time</span>
+        </div>
         <ul className="flex max-h-[55vh] flex-col divide-y divide-border overflow-y-auto">
-          {rows.map((event, index) => (
+          {listed.map((event, index) => (
             <EventRow key={event.id} event={event} dominant={dominant} index={index} />
           ))}
         </ul>
-        {rows.length === 0 ? <p className="py-2 text-sm text-muted">Waiting for the first event…</p> : null}
+        {listed.length === 0 ? <p className="py-2 text-sm text-muted">Waiting for the first event…</p> : null}
       </div>
     </section>
   );

@@ -70,7 +70,7 @@ export function TopBar({ owner, repo, sha, calls, onOpenNexus, onMakeVideo }: Pr
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:gap-3 sm:px-4">
-      <Link href="/" className="shrink-0 font-display text-base font-semibold tracking-[-0.02em] text-text hover:text-accent">
+      <Link href="/" className="shrink-0 font-display text-base font-semibold text-text hover:text-accent">
         RepoTour
       </Link>
       <div className="flex min-w-0 flex-1 items-baseline gap-2">

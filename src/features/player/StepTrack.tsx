@@ -7,28 +7,35 @@ type Props = {
   onJump: (index: number) => void;
 };
 
-export function StepTrack({ total, stepIndex, progress, onJump }: Props) {
-  const overall = Math.min(1, (stepIndex + progress) / Math.max(total, 1));
+const TICK_COLOR: Record<string, string> = {
+  active: "bg-accent",
+  visited: "bg-muted",
+  future: "bg-tertiary",
+};
 
+export function StepTrack({ total, stepIndex, onJump }: Props) {
   return (
-    <div data-tour-dots className="relative h-6 w-full min-w-0">
-      <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center">
-        <span className="relative h-1 w-full overflow-hidden rounded-full bg-border">
-          <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(overall * 100)}%` }} />
-        </span>
-      </div>
-      <div className="relative flex h-6 w-full items-center">
-        {Array.from({ length: total }).map((_, index) => (
+    <div data-tour-dots className="flex h-6 w-full min-w-0 items-center">
+      {Array.from({ length: total }).map((_, index) => {
+        const state = index < stepIndex ? "visited" : index === stepIndex ? "active" : "future";
+        return (
           <button
             key={index}
             type="button"
             aria-label={`Go to step ${index + 1}`}
             aria-current={index === stepIndex}
             onClick={() => onJump(index)}
-            className="h-6 min-w-0 flex-1 bg-transparent"
-          />
-        ))}
-      </div>
+            className="flex h-6 min-w-0 flex-1 items-center justify-center bg-transparent"
+          >
+            <span
+              aria-hidden
+              data-step-tick
+              data-state={state}
+              className={`block h-3 w-0.5 rounded-full ${TICK_COLOR[state]}`}
+            />
+          </button>
+        );
+      })}
     </div>
   );
 }

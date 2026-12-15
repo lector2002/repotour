@@ -9,6 +9,7 @@ export type PopoverAnchor = { x: number; y: number; width: number; height: numbe
 type Props = {
   module: Module;
   anchor: PopoverAnchor | null;
+  frame: PopoverAnchor | null;
   narrow: boolean;
   dockInset: number;
   onClose: () => void;
@@ -17,33 +18,50 @@ type Props = {
 
 const EDGE = 8;
 const GAP = 10;
-const MAX_WIDTH = 300;
+const MAX_WIDTH = 260;
 
-function place(anchor: PopoverAnchor, width: number, height: number) {
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-  let left = anchor.x + anchor.width + GAP;
-  if (left + width > viewportWidth - EDGE) left = anchor.x - width - GAP;
-  left = Math.min(Math.max(EDGE, left), Math.max(EDGE, viewportWidth - width - EDGE));
-
-  let top = anchor.y;
-  if (top + height > viewportHeight - EDGE) top = anchor.y + anchor.height - height;
-  top = Math.min(Math.max(EDGE, top), Math.max(EDGE, viewportHeight - height - EDGE));
-
-  return { left, top };
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(min, value), Math.max(min, max));
 }
 
-export function ModulePopover({ module, anchor, narrow, dockInset, onClose, onOpenFile }: Props) {
+function place(anchor: PopoverAnchor, frame: PopoverAnchor, width: number, height: number) {
+  const minLeft = frame.x + EDGE;
+  const maxLeft = frame.x + frame.width - width - EDGE;
+  const minTop = frame.y + EDGE;
+  const maxTop = frame.y + frame.height - height - EDGE;
+
+  const leftOfNode = anchor.x - width - GAP;
+  if (leftOfNode >= minLeft) {
+    return { left: leftOfNode, top: clamp(anchor.y, minTop, maxTop) };
+  }
+
+  const belowNode = anchor.y + anchor.height + GAP;
+  if (belowNode + height <= frame.y + frame.height - EDGE) {
+    return { left: clamp(anchor.x, minLeft, maxLeft), top: belowNode };
+  }
+
+  const rightOfNode = anchor.x + anchor.width + GAP;
+  if (rightOfNode <= maxLeft) {
+    return { left: rightOfNode, top: clamp(anchor.y, minTop, maxTop) };
+  }
+
+  return {
+    left: clamp(leftOfNode, minLeft, maxLeft),
+    top: clamp(anchor.y, minTop, maxTop),
+  };
+}
+
+export function ModulePopover({ module, anchor, frame, narrow, dockInset, onClose, onOpenFile }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
   useLayoutEffect(() => {
-    if (narrow || !anchor) return;
+    if (narrow || !anchor || !frame) return;
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    setPosition(place(anchor, rect.width, rect.height));
-  }, [anchor, narrow, module.id]);
+    setPosition(place(anchor, frame, rect.width, rect.height));
+  }, [anchor, frame, narrow, module.id]);
 
   useEffect(() => {
     function onPointerDown(event: PointerEvent) {
@@ -66,6 +84,7 @@ export function ModulePopover({ module, anchor, narrow, dockInset, onClose, onOp
         bottom: dockInset,
         width: "100%",
         maxWidth: "none",
+        maxHeight: "70vh",
         borderRadius: "16px 16px 0 0",
       }
     : {
@@ -74,6 +93,7 @@ export function ModulePopover({ module, anchor, narrow, dockInset, onClose, onOp
         bottom: undefined,
         width: "max-content",
         maxWidth: MAX_WIDTH,
+        maxHeight: frame ? frame.height - EDGE * 2 : undefined,
         borderRadius: 12,
       };
 
@@ -83,7 +103,7 @@ export function ModulePopover({ module, anchor, narrow, dockInset, onClose, onOp
       data-module-popover
       role="dialog"
       aria-label={module.name}
-      className="fixed z-40 flex max-h-[70vh] flex-col gap-2 overflow-y-auto bg-raised p-4 shadow-overlay ring-1 ring-overlay-border"
+      className="fixed z-40 flex flex-col gap-2 overflow-y-auto bg-raised p-4 shadow-overlay ring-1 ring-overlay-border"
       style={sheet}
     >
       <div className="flex items-start justify-between gap-3">

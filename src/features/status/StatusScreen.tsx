@@ -37,7 +37,7 @@ export function StatusScreen({ numeral, icon, title, sentence, children, formVal
       <div className="relative mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center gap-8 px-4 py-16 sm:px-6">
         <Link
           href="/"
-          className="w-fit font-display text-base font-semibold tracking-[-0.02em] text-text hover:text-accent"
+          className="w-fit font-display text-base font-semibold text-text hover:text-accent"
         >
           RepoTour
         </Link>
@@ -52,7 +52,7 @@ export function StatusScreen({ numeral, icon, title, sentence, children, formVal
             {icon ?? numeral}
           </span>
           <div className="min-w-0">
-            <h1 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-text">
+            <h1 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.01em] text-text">
               {title}
             </h1>
             <p className="mt-2 text-base leading-relaxed text-muted">{sentence}</p>

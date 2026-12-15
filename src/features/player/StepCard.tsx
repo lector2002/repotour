@@ -116,32 +116,35 @@ export function StepCard({
     : -1;
   const spoken = activeIndex === -1 ? sentences.length : activeIndex;
   const numeral = String(stepIndex + 1).padStart(2, "0");
+  const showFade = faded || (canExpand && !expanded);
 
   return (
     <section className={`panel relative flex min-w-0 shrink-0 flex-col rounded-xl lg:h-full lg:min-h-0 ${className}`}>
-      <header className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2.5 sm:px-5 lg:flex-row lg:items-center lg:gap-3">
+      <header className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2.5 sm:px-5 lg:gap-3 min-[1500px]:flex-row min-[1500px]:items-center">
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
           <span aria-hidden className="font-mono text-[28px] leading-none text-tertiary">
             {numeral}
           </span>
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <h2 className="font-display text-xl font-semibold leading-tight tracking-[-0.02em] text-text line-clamp-2">
+            <h2 className="font-display text-xl font-semibold leading-tight text-text line-clamp-2">
               {title}
             </h2>
             <span className="max-w-full truncate rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{moduleName}</span>
           </div>
         </div>
-        <DepthControl depth={depth} onChange={onDepth} />
+        <div className="w-full lg:w-fit">
+          <DepthControl depth={depth} onChange={onDepth} />
+        </div>
       </header>
 
       <div
         ref={scrollRef}
         data-narration
-        data-narration-fade={faded ? "true" : "false"}
+        data-narration-fade={showFade ? "true" : "false"}
         onScroll={measure}
         className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 sm:p-5"
         style={
-          faded
+          showFade
             ? {
                 maskImage: "linear-gradient(#000 calc(100% - 24px), transparent)",
                 WebkitMaskImage: "linear-gradient(#000 calc(100% - 24px), transparent)",

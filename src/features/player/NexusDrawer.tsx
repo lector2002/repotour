@@ -38,7 +38,7 @@ export function NexusDrawer({ open, events, onClose }: Props) {
             className="relative z-10 flex h-full w-full max-w-md flex-col gap-3 overflow-y-auto rounded-l-2xl bg-raised p-4 shadow-overlay ring-1 ring-overlay-border"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-text">Nexus run</h2>
+              <h2 className="font-display text-xl font-semibold text-text">Nexus run</h2>
               <button
                 type="button"
                 onClick={onClose}

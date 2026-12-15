@@ -10,11 +10,16 @@ const MAX_RANKS = 3;
 const MIN_FIT_ZOOM = 0.93;
 const REFERENCE_FRAME = { width: 807, height: 732 };
 const FIT_PADDING = 0.08;
-const FIT_INSETS = { right: 40, bottom: 40 };
 
 export type NodeBox = { id: string; x: number; y: number; width: number; height: number };
 export type Viewport = { width: number; height: number };
 export type ViewportTransform = { x: number; y: number; zoom: number };
+export type FitArea = { x: number; y: number; width: number; height: number };
+
+export const NARROW_PADDING = 16;
+export const NARROW_BUTTON = 44;
+export const NARROW_MIN_ZOOM = 0.5;
+export const NARROW_MAX_ZOOM = 0.75;
 
 function bounds(boxes: NodeBox[]): { minX: number; minY: number; maxX: number; maxY: number } {
   let minX = Number.POSITIVE_INFINITY;
@@ -44,25 +49,20 @@ export function fitViewport(
   viewport: Viewport,
   padding = 0.08,
   maxZoom = 1,
-  insets: { right?: number; bottom?: number } = {},
 ): ViewportTransform | null {
   if (boxes.length === 0 || viewport.width <= 0 || viewport.height <= 0) return null;
   const box = bounds(boxes);
   const width = Math.max(1, box.maxX - box.minX);
   const height = Math.max(1, box.maxY - box.minY);
-  const left = viewport.width * padding;
-  const top = viewport.height * padding;
-  const right = viewport.width * padding + (insets.right ?? 0);
-  const bottom = viewport.height * padding + (insets.bottom ?? 0);
   const zoom = Math.min(
-    (viewport.width - left - right) / width,
-    (viewport.height - top - bottom) / height,
+    (viewport.width * (1 - padding * 2)) / width,
+    (viewport.height * (1 - padding * 2)) / height,
     maxZoom,
   );
   return {
     zoom,
-    x: left + (viewport.width - left - right - width * zoom) / 2 - box.minX * zoom,
-    y: top + (viewport.height - top - bottom - height * zoom) / 2 - box.minY * zoom,
+    x: viewport.width / 2 - ((box.minX + box.maxX) / 2) * zoom,
+    y: viewport.height / 2 - ((box.minY + box.maxY) / 2) * zoom,
   };
 }
 
@@ -71,6 +71,52 @@ export function centerViewport(box: NodeBox, viewport: Viewport, zoom: number): 
     zoom,
     x: viewport.width / 2 - (box.x + box.width / 2) * zoom,
     y: viewport.height / 2 - (box.y + box.height / 2) * zoom,
+  };
+}
+
+export function fitArea(boxes: NodeBox[], area: FitArea, maxZoom = 1): ViewportTransform | null {
+  if (boxes.length === 0 || area.width <= 0 || area.height <= 0) return null;
+  const box = bounds(boxes);
+  const width = Math.max(1, box.maxX - box.minX);
+  const height = Math.max(1, box.maxY - box.minY);
+  const zoom = Math.min(area.width / width, area.height / height, maxZoom);
+  return {
+    zoom,
+    x: area.x + (area.width - width * zoom) / 2 - box.minX * zoom,
+    y: area.y + (area.height - height * zoom) / 2 - box.minY * zoom,
+  };
+}
+
+export function fitNeighborhood(
+  currentId: string,
+  neighborIds: string[],
+  boxes: Map<string, NodeBox>,
+  area: FitArea,
+  minZoom: number,
+  maxZoom: number,
+): { transform: ViewportTransform | null; ids: string[] } {
+  const current = boxes.get(currentId);
+  if (!current) return { transform: null, ids: [] };
+  const ordered = neighborIds
+    .filter((id) => id !== currentId)
+    .map((id) => boxes.get(id))
+    .filter((box): box is NodeBox => Boolean(box))
+    .sort((a, b) => centerDistance(current, a) - centerDistance(current, b));
+  const chosen = [current];
+  for (const box of ordered) {
+    const fit = fitArea([...chosen, box], area, maxZoom);
+    if (!fit || fit.zoom < minZoom) continue;
+    chosen.push(box);
+  }
+  return { transform: fitArea(chosen, area, maxZoom), ids: chosen.map((box) => box.id) };
+}
+
+export function stripArea(width: number, height: number): FitArea {
+  return {
+    x: NARROW_PADDING,
+    y: NARROW_PADDING,
+    width: Math.max(1, width - NARROW_PADDING * 2 - NARROW_BUTTON),
+    height: Math.max(1, height - NARROW_PADDING * 2),
   };
 }
 
@@ -184,7 +230,7 @@ function splitBalanced(columns: string[][], groups: number): string[][] {
 }
 
 function referenceZoom(columns: string[][]): number {
-  const next = fitViewport(columnsToBoxes(columns), REFERENCE_FRAME, FIT_PADDING, 1, FIT_INSETS);
+  const next = fitViewport(columnsToBoxes(columns), REFERENCE_FRAME, FIT_PADDING, 1);
   return next ? next.zoom : 0;
 }
 

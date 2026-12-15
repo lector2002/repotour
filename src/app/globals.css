@@ -55,6 +55,10 @@
     outline-offset: 2px;
   }
 
+  .font-display {
+    word-spacing: 0.02em;
+  }
+
   button,
   a,
   input,
@@ -122,6 +126,12 @@
   }
   .react-flow__edge.animated path {
     animation: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .map-strip .react-flow__attribution {
+    display: none;
   }
 }
 

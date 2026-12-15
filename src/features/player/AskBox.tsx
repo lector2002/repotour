@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NexusEvent } from "@/contracts";
 import { parseInline } from "@/lib/inlineMarkdown";
 import { askQuestion, type AskAnswer, type AskRef } from "./ask";
@@ -110,8 +110,26 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [log, setLog] = useState<Exchange[]>([]);
+  const [listFaded, setListFaded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  const measureList = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    setListFaded(el.scrollHeight - el.clientHeight - el.scrollTop > 2);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!open || !el) return;
+    measureList();
+    const observer = new ResizeObserver(measureList);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [log, measureList, open, busy, error]);
 
   useEffect(() => {
     setLog([]);
@@ -165,8 +183,8 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
   );
 
   return (
-    <div data-ask-box className="shrink-0">
-      <section className={`panel shrink-0 overflow-hidden rounded-xl max-lg:border max-lg:border-overlay-border max-lg:shadow-overlay ${open ? "max-lg:hidden" : ""}`}>
+    <div data-ask-box className="w-full shrink-0">
+      <section className={`panel shrink-0 overflow-hidden rounded-xl ${open ? "max-lg:hidden" : ""}`}>
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -200,7 +218,7 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
               className="flex h-full min-h-0 flex-col gap-2 rounded-xl bg-raised p-4 shadow-overlay ring-1 ring-overlay-border"
             >
               <div className="flex items-center justify-between gap-3">
-                <h3 className="font-display text-base font-semibold tracking-[-0.02em] text-text">Ask about this step</h3>
+                <h3 className="font-display text-base font-semibold text-text">Ask about this step</h3>
                 <button
                   type="button"
                   aria-label="Close ask"
@@ -248,7 +266,21 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
                 </p>
               ) : null}
 
-              <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pt-1">
+              <ul
+                ref={listRef}
+                onScroll={measureList}
+                data-ask-list
+                data-ask-fade={listFaded ? "true" : "false"}
+                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pt-1"
+                style={
+                  listFaded
+                    ? {
+                        maskImage: "linear-gradient(#000 calc(100% - 24px), transparent)",
+                        WebkitMaskImage: "linear-gradient(#000 calc(100% - 24px), transparent)",
+                      }
+                    : undefined
+                }
+              >
                 {log.map((entry) => (
                   <li key={entry.id} className="rounded-lg bg-surface px-3 py-2.5">
                     <p className="mb-1.5 text-xs text-muted">“{entry.question}”</p>

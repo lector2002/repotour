@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AnalysisErrorKind, NexusEvent } from "@/contracts";
 import { ErrorIcon, StatusScreen } from "@/features/status/StatusScreen";
 import { NexusPanel } from "./NexusPanel";
@@ -141,10 +141,15 @@ export function AnalysisView({
 }) {
   const { events, progress, status, error, errorKind } = useAnalysis(owner, repo);
   const running = status === "idle" || status === "running" || status === "reconnecting";
+  const openRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (status === "done" && !hold) onDone?.();
   }, [status, hold, onDone]);
+
+  useEffect(() => {
+    if (status === "done" && hold) openRef.current?.focus();
+  }, [hold, status]);
 
   if (status === "error" && error) {
     const content = (ERROR_COPY[errorKind ?? "other"] ?? ERROR_COPY.other)(error);
@@ -155,11 +160,13 @@ export function AnalysisView({
   const recorded = events.some((event) => event.recorded);
   const files = fileCountOf(progress);
   const reconnecting = status === "reconnecting";
+  const replaying = progress?.message === "Replaying recorded run" && progress.total > 0;
+  const replayDone = replaying ? Math.min(progress.done, progress.total) : null;
 
   return (
     <div
       data-analysis-status={status}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14"
+      className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10"
     >
       <header className="flex flex-col gap-2">
         <Link href="/" className="w-fit text-sm text-muted hover:text-accent">
@@ -184,17 +191,18 @@ export function AnalysisView({
 
       <StageRail progress={progress} events={events} complete={status === "done"} />
 
-      <NexusPanel events={events} running={running} />
-
       {hold && status === "done" ? (
         <button
+          ref={openRef}
           type="button"
           onClick={() => onDone?.()}
-          className="flex h-11 w-fit items-center rounded-lg bg-accent px-5 text-base font-medium text-bg hover:bg-accent-glow"
+          className="flex h-14 w-fit items-center rounded-xl bg-accent px-6 text-base font-semibold text-bg hover:bg-accent-glow"
         >
           Open the tour
         </button>
       ) : null}
+
+      <NexusPanel events={events} running={running} replayDone={replayDone} />
     </div>
   );
 }

@@ -21,6 +21,7 @@ export function buildNodes(
   glowModuleId: string | null | undefined,
   openId: string | null,
   onToggle: (moduleId: string) => void,
+  visibleIds: string[] | null = null,
 ): ModuleFlowNode[] {
   const step = spec.steps[stepIndex];
   const currentModule = glowModuleId ?? step?.moduleId;
@@ -32,6 +33,7 @@ export function buildNodes(
       position,
       draggable: false,
       selectable: false,
+      hidden: visibleIds !== null && !visibleIds.includes(module.id),
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
       data: {
@@ -46,7 +48,12 @@ export function buildNodes(
   });
 }
 
-export function buildEdges(spec: TourSpec, stepIndex: number, reduced: boolean): Edge<EdgeData>[] {
+export function buildEdges(
+  spec: TourSpec,
+  stepIndex: number,
+  reduced: boolean,
+  visibleIds: string[] | null = null,
+): Edge<EdgeData>[] {
   const step = spec.steps[stepIndex];
   const activeEdge = step?.edge;
   const seen = new Set<string>();
@@ -57,17 +64,21 @@ export function buildEdges(spec: TourSpec, stepIndex: number, reduced: boolean):
     if (seen.has(key)) continue;
     seen.add(key);
     const active = Boolean(activeEdge && edge.from === activeEdge.from && edge.to === activeEdge.to);
+    const hidden =
+      visibleIds !== null && (!visibleIds.includes(edge.from) || !visibleIds.includes(edge.to));
     edges.push({
       id: `edge-${edge.from}-${edge.to}`,
       source: edge.from,
       target: edge.to,
+      type: "smoothstep",
       data: { kind: edge.kind, active },
       selectable: false,
       focusable: false,
+      hidden,
       animated: active && !reduced,
       style: active
-        ? { stroke: "var(--color-accent)", strokeWidth: 1.5, strokeDasharray: "6 5", opacity: 0.8 }
-        : { stroke: "var(--color-muted)", strokeWidth: 1, opacity: 0.35 },
+        ? { stroke: "var(--color-accent)", strokeWidth: 1.5, strokeDasharray: "6 5", opacity: 0.85 }
+        : { stroke: "var(--color-muted)", strokeWidth: 1, opacity: 0.2 },
     });
   }
   return edges;

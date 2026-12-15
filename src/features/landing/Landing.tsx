@@ -16,7 +16,7 @@ export function Landing() {
       />
 
       <header className="relative flex items-center">
-        <span className="font-display text-base font-semibold tracking-[-0.02em] text-text">
+        <span className="font-display text-base font-semibold text-text">
           RepoTour
         </span>
       </header>

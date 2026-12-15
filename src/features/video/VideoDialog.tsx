@@ -166,7 +166,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="font-display text-xl font-semibold leading-tight tracking-[-0.02em] text-text">Make video</h2>
+                <h2 className="font-display text-xl font-semibold leading-tight text-text">Make video</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   Renders in this tab with the player&apos;s narration. About 90 s; keep the tab visible.
                 </p>

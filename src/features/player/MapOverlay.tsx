@@ -41,7 +41,7 @@ export function MapOverlay({ open, spec, stepIndex, glowModuleId, onClose, onOpe
           className="fixed inset-0 z-50 flex flex-col bg-bg"
         >
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
-            <span className="font-display text-base font-semibold tracking-[-0.02em] text-text">Architecture map</span>
+            <span className="font-display text-base font-semibold text-text">Architecture map</span>
             <button
               type="button"
               aria-label="Close map"

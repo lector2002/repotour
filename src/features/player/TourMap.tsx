@@ -44,10 +44,12 @@ function TourFlow({ spec, stepIndex, glowModuleId, dockInset = 0, variant = "pla
   const viewportWidth = useViewportWidth();
   const overlay = variant === "overlay";
   const narrow = !overlay && viewportWidth > 0 && viewportWidth < NARROW_WIDTH;
-  const containerRef = useMapCamera(stepIndex, spec, glowModuleId, overlay);
+  const positions = useMemo(() => layoutModules(spec.modules, spec.moduleEdges), [spec.modules, spec.moduleEdges]);
+  const { containerRef, visibleIds } = useMapCamera(stepIndex, spec, glowModuleId, positions, overlay);
   const reduced = useReducedMotion();
   const [openId, setOpenId] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<PopoverAnchor | null>(null);
+  const [frame, setFrame] = useState<PopoverAnchor | null>(null);
 
   const openModule = spec.modules.find((module) => module.id === openId) ?? null;
 
@@ -55,7 +57,9 @@ function TourFlow({ spec, stepIndex, glowModuleId, dockInset = 0, variant = "pla
     (moduleId: string) => {
       const node = containerRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${moduleId}"]`);
       const rect = node?.getBoundingClientRect();
+      const frame = containerRef.current?.getBoundingClientRect();
       setAnchor(rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null);
+      setFrame(frame ? { x: frame.x, y: frame.y, width: frame.width, height: frame.height } : null);
       setOpenId(moduleId);
     },
     [containerRef],
@@ -79,12 +83,14 @@ function TourFlow({ spec, stepIndex, glowModuleId, dockInset = 0, variant = "pla
     [close, onOpenFile],
   );
 
-  const positions = useMemo(() => layoutModules(spec.modules, spec.moduleEdges), [spec.modules, spec.moduleEdges]);
   const nodes = useMemo(
-    () => buildNodes(spec, positions, stepIndex, glowModuleId, openId, toggle),
-    [spec, positions, stepIndex, glowModuleId, openId, toggle],
+    () => buildNodes(spec, positions, stepIndex, glowModuleId, openId, toggle, visibleIds),
+    [spec, positions, stepIndex, glowModuleId, openId, toggle, visibleIds],
   );
-  const edges = useMemo(() => buildEdges(spec, stepIndex, reduced), [spec, stepIndex, reduced]);
+  const edges = useMemo(
+    () => buildEdges(spec, stepIndex, reduced, visibleIds),
+    [spec, stepIndex, reduced, visibleIds],
+  );
 
   const onNodeClick = useCallback<NodeMouseHandler<ModuleFlowNode>>(
     (_event, node) => {
@@ -126,10 +132,11 @@ function TourFlow({ spec, stepIndex, glowModuleId, dockInset = 0, variant = "pla
         attributionPosition="bottom-right"
         className="h-full w-full"
       >
-        {openModule && (narrow || anchor) ? (
+        {openModule && (narrow || (anchor && frame)) ? (
           <ModulePopover
             module={openModule}
             anchor={anchor}
+            frame={frame}
             narrow={narrow}
             dockInset={dockInset}
             onClose={close}

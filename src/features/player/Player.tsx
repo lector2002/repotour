@@ -165,7 +165,7 @@ export function Player({
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-[var(--tour-pad)] pt-3 lg:grid lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:overflow-hidden lg:px-4 lg:pb-4 lg:pt-4"
         style={{ "--tour-pad": `${transportHeight + 16}px` } as React.CSSProperties}
       >
-        <div data-tour-map className="relative h-[160px] shrink-0 overflow-hidden rounded-xl bg-surface lg:h-full lg:min-h-0">
+        <div data-tour-map className="map-strip relative h-[160px] shrink-0 overflow-hidden rounded-xl bg-surface lg:h-full lg:min-h-0">
           <TourMap
             spec={spec}
             stepIndex={stepIndex}
@@ -178,7 +178,7 @@ export function Player({
             aria-label="Expand map"
             title="Expand map"
             onClick={() => setMapOpen(true)}
-            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg bg-raised/90 text-muted shadow-[inset_0_0_0_1px_var(--color-border)] hover:text-accent lg:hidden"
+            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg bg-surface text-muted shadow-[inset_0_0_0_1px_var(--color-border)] hover:text-accent lg:hidden"
           >
             <ExpandIcon />
           </button>
@@ -199,7 +199,7 @@ export function Player({
               className="lg:max-h-full"
             />
           </div>
-          <div className="fixed bottom-[var(--tour-pad)] right-3 z-20 flex min-w-0 flex-col lg:static lg:order-none lg:right-auto lg:bottom-auto lg:z-auto lg:w-full">
+          <div className="order-2 flex min-w-0 flex-col lg:order-none lg:w-full">
             <AskBox
               owner={owner}
               repo={repo}
@@ -213,7 +213,7 @@ export function Player({
           <div
             ref={codeRef}
             data-tour-code
-            className="order-2 flex h-[52svh] min-h-0 min-w-0 lg:order-none lg:h-auto lg:min-h-[280px]"
+            className="order-3 flex h-[52svh] min-h-0 min-w-0 lg:order-none lg:h-auto lg:min-h-[280px]"
           >
             <CodePanel path={codePath} code={code[codePath]} lines={codeLines} />
           </div>
