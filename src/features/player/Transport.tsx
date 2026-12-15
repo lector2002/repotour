@@ -89,7 +89,7 @@ export function Transport({
           <span aria-hidden>→</span>
         </ControlButton>
 
-        <div className="ml-1 flex min-w-0 flex-1 items-center gap-1.5">
+        <div data-tour-dots className="ml-1 flex min-w-0 flex-1 items-center gap-1 overflow-hidden sm:gap-1.5">
           {Array.from({ length: total }).map((_, index) => (
             <button
               key={index}
@@ -116,8 +116,13 @@ export function Transport({
           ))}
         </div>
 
-        <span className="shrink-0 font-mono text-xs text-muted">
-          Step {stepIndex + 1} / {total}
+        <span data-tour-step-count className="shrink-0 whitespace-nowrap font-mono text-xs text-muted">
+          <span className="sm:hidden">
+            {stepIndex + 1}/{total}
+          </span>
+          <span className="hidden sm:inline">
+            Step {stepIndex + 1} / {total}
+          </span>
         </span>
       </div>
 

@@ -173,8 +173,33 @@ async function checkPhone(browser, step) {
     center ? `x=${center.x.toFixed(2)} y=${center.y.toFixed(2)}` : "missing",
   );
 
-  const stepText = await page.locator("text=/Step \\d+ \\/ \\d+/").first().isVisible().catch(() => false);
-  record(`phone step ${step}: transport shows "Step n / N"`, stepText);
+  const counter = page.locator("[data-tour-step-count]").first();
+  const counterText = (await counter.evaluate((el) => el.innerText.trim()).catch(() => "")) || "";
+  const stepText = Boolean(counterText) && /^(\d+\s*\/\s*\d+|Step \d+ \/ \d+)$/.test(counterText);
+  record(
+    `phone step ${step}: transport shows the step counter`,
+    stepText,
+    counterText || "missing",
+  );
+
+  const counterClear = await page.evaluate(() => {
+    const counter = document.querySelector("[data-tour-step-count]");
+    const dots = document.querySelector("[data-tour-dots]");
+    const last = dots?.querySelector("button:last-of-type") ?? dots?.lastElementChild;
+    if (!counter || !dots || !last) return null;
+    const c = counter.getBoundingClientRect();
+    const d = last.getBoundingClientRect();
+    const dotsBox = dots.getBoundingClientRect();
+    const overlap = c.left < d.right - 0.5 && c.right > d.left + 0.5 && c.top < d.bottom && c.bottom > d.top;
+    return { overlap, counterLeft: c.left, lastDotRight: d.right, dotsRight: dotsBox.right, dotsClipped: getComputedStyle(dots).overflowX };
+  });
+  record(
+    `phone step ${step}: step counter does not overlap the last dot`,
+    Boolean(counterClear) && !counterClear.overlap && counterClear.lastDotRight <= counterClear.counterLeft + 0.5,
+    counterClear
+      ? `counter ${Math.round(counterClear.counterLeft)} last dot ${Math.round(counterClear.lastDotRight)} overflow ${counterClear.dotsClipped}`
+      : "missing",
+  );
 
   const card = page.locator("[data-tour-code-panel]");
   await card.scrollIntoViewIfNeeded();
