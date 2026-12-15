@@ -11,35 +11,50 @@ import {
   type NodeMouseHandler,
 } from "@xyflow/react";
 import type { TourSpec } from "@/contracts";
-import { layoutModules, NODE_HEIGHT, NODE_WIDTH } from "./layout";
+import { layoutModules, NODE_HEIGHT, NODE_WIDTH, visibleNeighborhood, type NodeBox } from "./layout";
 import { ModuleNode, type ModuleFlowNode } from "./ModuleNode";
 import { useReducedMotion } from "./useReducedMotion";
 
 const nodeTypes = { module: ModuleNode };
 
-const MIN_FOCUS_ZOOM = 0.95;
-const MAX_FOCUS_ZOOM = 1.2;
 const FOCUS_DURATION_MS = 900;
 const OVERVIEW_PADDING = "8%";
-const FOCUS_PADDING = "16%";
+const FOCUS_PADDING = "2%";
+const MIN_FOCUS_ZOOM = 0.95;
+const MAX_FOCUS_ZOOM = 1;
+const COMPACT_WIDTH = 560;
+const PHONE_NODE_FILL = 0.78;
+const PHONE_MIN_ZOOM = 0.8;
+const PHONE_MAX_ZOOM = 1.25;
 
 type Props = {
   spec: TourSpec;
   stepIndex: number;
+  glowModuleId?: string | null;
   onOpenFile: (path: string) => void;
 };
 
 type EdgeData = { kind: "import" | "flow"; active: boolean };
 
+export function neighborhood(spec: TourSpec, moduleId: string): string[] {
+  const ids = [moduleId];
+  for (const edge of spec.moduleEdges) {
+    const other = edge.from === moduleId ? edge.to : edge.to === moduleId ? edge.from : null;
+    if (other && !ids.includes(other)) ids.push(other);
+  }
+  return ids;
+}
+
 function buildNodes(
   spec: TourSpec,
   positions: Map<string, { x: number; y: number }>,
   stepIndex: number,
+  glowModuleId: string | null | undefined,
   openId: string | null,
   onOpenFile: (path: string) => void,
 ) {
   const step = spec.steps[stepIndex];
-  const currentModule = step?.moduleId;
+  const currentModule = glowModuleId ?? step?.moduleId;
   return spec.modules.map<ModuleFlowNode>((module) => {
     const position = positions.get(module.id) ?? { x: 0, y: 0 };
     return {
@@ -113,13 +128,15 @@ function buildEdges(spec: TourSpec, stepIndex: number): Edge<EdgeData>[] {
   return [...importEdges, ...flowEdges, ...active];
 }
 
-function useFocusCamera(stepIndex: number, spec: TourSpec) {
+function useFocusCamera(stepIndex: number, spec: TourSpec, glowModuleId: string | null | undefined) {
   const instance = useFlowInstance<ModuleFlowNode, Edge<EdgeData>>();
   const reduced = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
   const hasShownOverview = useRef(false);
   const fitView = useRef(instance.fitView);
   fitView.current = instance.fitView;
+  const setCenter = useRef(instance.setCenter);
+  setCenter.current = instance.setCenter;
   const getInternalNode = useRef(instance.getInternalNode);
   getInternalNode.current = instance.getInternalNode;
 
@@ -127,9 +144,8 @@ function useFocusCamera(stepIndex: number, spec: TourSpec) {
     const step = spec.steps[stepIndex];
     if (!step) return;
 
-    const moduleId = step.moduleId;
-    const edgeFrom = step.edge?.from;
-    const pairs = edgeFrom && edgeFrom !== moduleId ? [moduleId, edgeFrom] : [moduleId];
+    const moduleId = glowModuleId ?? step.moduleId;
+    const neighborIds = neighborhood(spec, moduleId).filter((id) => id !== moduleId);
 
     let frame = 0;
     let attempts = 0;
@@ -139,48 +155,40 @@ function useFocusCamera(stepIndex: number, spec: TourSpec) {
       return Boolean(node?.measured.width && node.measured.height);
     };
 
-    const roomForPair = () => {
-      const container = containerRef.current;
-      if (!container || pairs.length < 2) return false;
-      const first = getInternalNode.current(pairs[0] ?? "");
-      const second = getInternalNode.current(pairs[1] ?? "");
-      if (!first || !second) return false;
-      const left = Math.min(first.internals.positionAbsolute.x, second.internals.positionAbsolute.x);
-      const right = Math.max(
-        first.internals.positionAbsolute.x + (first.measured.width ?? 0),
-        second.internals.positionAbsolute.x + (second.measured.width ?? 0),
-      );
-      const usable = container.clientWidth * 0.68;
-      return usable / Math.max(1, right - left) >= MIN_FOCUS_ZOOM;
+    const boxOf = (id: string): NodeBox | null => {
+      const node = getInternalNode.current(id);
+      if (!node) return null;
+      const width = node.measured.width ?? NODE_WIDTH;
+      const height = node.measured.height ?? NODE_HEIGHT;
+      return { id, x: node.internals.positionAbsolute.x, y: node.internals.positionAbsolute.y, width, height };
     };
 
-    const run = () => {
-      const ready = measured(moduleId) && pairs.every(measured);
-      if (!ready && attempts < 60) {
-        attempts += 1;
-        frame = window.requestAnimationFrame(run);
+    const focusNode = () => {
+      const container = containerRef.current;
+      const box = boxOf(moduleId);
+      if (!container || !box) return;
+      const zoom = Math.min(PHONE_MAX_ZOOM, Math.max(PHONE_MIN_ZOOM, (container.clientWidth * PHONE_NODE_FILL) / box.width));
+      void setCenter.current(box.x + box.width / 2, box.y + box.height / 2, {
+        zoom,
+        duration: reduced ? 0 : FOCUS_DURATION_MS,
+      });
+    };
+
+    const frameNeighborhood = () => {
+      const container = containerRef.current;
+      if (!container) return;
+      if (container.clientWidth < COMPACT_WIDTH) {
+        focusNode();
         return;
       }
-
-      const ids = (roomForPair() ? pairs : [moduleId]).map((id) => ({ id }));
-
-      if (!hasShownOverview.current) {
-        hasShownOverview.current = true;
-        void fitView.current({ padding: OVERVIEW_PADDING, minZoom: 0.05, maxZoom: 1, duration: 0 });
-        window.setTimeout(() => {
-          void fitView.current({
-            nodes: ids,
-            padding: FOCUS_PADDING,
-            minZoom: MIN_FOCUS_ZOOM,
-            maxZoom: MAX_FOCUS_ZOOM,
-            duration: reduced ? 0 : FOCUS_DURATION_MS,
-          });
-        }, 240);
-        return;
+      const boxes = new Map<string, NodeBox>();
+      for (const id of [moduleId, ...neighborIds]) {
+        const box = boxOf(id);
+        if (box) boxes.set(id, box);
       }
-
+      const shown = visibleNeighborhood(moduleId, neighborIds, boxes, container.getBoundingClientRect(), MIN_FOCUS_ZOOM);
       void fitView.current({
-        nodes: ids,
+        nodes: (shown.length > 0 ? shown : [moduleId]).map((id) => ({ id })),
         padding: FOCUS_PADDING,
         minZoom: MIN_FOCUS_ZOOM,
         maxZoom: MAX_FOCUS_ZOOM,
@@ -188,15 +196,33 @@ function useFocusCamera(stepIndex: number, spec: TourSpec) {
       });
     };
 
+    const run = () => {
+      const ready = measured(moduleId) && neighborIds.every(measured);
+      if (!ready && attempts < 60) {
+        attempts += 1;
+        frame = window.requestAnimationFrame(run);
+        return;
+      }
+
+      if (!hasShownOverview.current) {
+        hasShownOverview.current = true;
+        void fitView.current({ padding: OVERVIEW_PADDING, minZoom: 0.05, maxZoom: 1, duration: 0 });
+        window.setTimeout(frameNeighborhood, 240);
+        return;
+      }
+
+      frameNeighborhood();
+    };
+
     frame = window.requestAnimationFrame(run);
     return () => window.cancelAnimationFrame(frame);
-  }, [reduced, spec, stepIndex]);
+  }, [glowModuleId, reduced, spec, stepIndex]);
 
   return containerRef;
 }
 
-function TourFlow({ spec, stepIndex, onOpenFile }: Props) {
-  const containerRef = useFocusCamera(stepIndex, spec);
+function TourFlow({ spec, stepIndex, glowModuleId, onOpenFile }: Props) {
+  const containerRef = useFocusCamera(stepIndex, spec, glowModuleId);
   const [openId, setOpenId] = useState<string | null>(null);
 
   const openFile = useCallback(
@@ -209,8 +235,8 @@ function TourFlow({ spec, stepIndex, onOpenFile }: Props) {
 
   const positions = useMemo(() => layoutModules(spec.modules, spec.moduleEdges), [spec.modules, spec.moduleEdges]);
   const nodes = useMemo(
-    () => buildNodes(spec, positions, stepIndex, openId, openFile),
-    [spec, positions, stepIndex, openId, openFile],
+    () => buildNodes(spec, positions, stepIndex, glowModuleId, openId, openFile),
+    [spec, positions, stepIndex, glowModuleId, openId, openFile],
   );
   const edges = useMemo(() => buildEdges(spec, stepIndex), [spec, stepIndex]);
 

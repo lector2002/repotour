@@ -15,7 +15,7 @@ type Props = {
 export function StepCard({ moduleName, title, narration, depth, stepIndex }: Props) {
   const reduced = useReducedMotion();
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+    <section className="flex min-w-0 shrink-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="max-w-full truncate rounded-full border border-accent/40 bg-raised px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-accent">
           {moduleName}
@@ -23,7 +23,7 @@ export function StepCard({ moduleName, title, narration, depth, stepIndex }: Pro
         <span className="font-mono text-[10px] uppercase tracking-wide text-muted">{DEPTH_LABEL[depth]}</span>
       </div>
       <h2 className="text-lg font-semibold tracking-tight text-text sm:text-xl">{title}</h2>
-      <div className="relative lg:max-h-52 lg:overflow-y-auto lg:pr-1">
+      <div className="relative lg:max-h-40 lg:overflow-y-auto lg:pr-1">
         <AnimatePresence mode="wait">
           <motion.p
             key={`${stepIndex}-${depth}`}

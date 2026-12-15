@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { TourStep } from "@/contracts";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { NexusEvent, TourStep } from "@/contracts";
+import { AskBox } from "./AskBox";
+import type { AskRef } from "./ask";
 import { CodePanel } from "./CodePanel";
 import { NexusDrawer } from "./NexusDrawer";
 import { StepCard } from "./StepCard";
@@ -11,6 +13,7 @@ import { Transport } from "./Transport";
 import type { Depth, TourPayload } from "./types";
 import { buildSearch, clampStep, type PlayerUrlState } from "./urlState";
 import { useNarration } from "./useNarration";
+import { useReducedMotion } from "./useReducedMotion";
 
 function narrationFor(step: TourStep, depth: Depth): string {
   const direct = step.narration[depth];
@@ -29,7 +32,7 @@ export function Player({
   repo: string;
   initial: PlayerUrlState;
 }) {
-  const { spec, code, events } = payload;
+  const { spec, code, events: recorded } = payload;
   const total = spec.steps.length;
 
   const [stepIndex, setStepIndex] = useState(() => clampStep(initial.step, total));
@@ -37,7 +40,12 @@ export function Player({
   const [voice, setVoice] = useState(initial.voice);
   const [playing, setPlaying] = useState(initial.autoplay);
   const [pinned, setPinned] = useState<string | null>(null);
+  const [pinnedLines, setPinnedLines] = useState<[number, number] | null>(null);
+  const [glowModuleId, setGlowModuleId] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [events, setEvents] = useState<NexusEvent[]>(recorded);
+  const reduced = useReducedMotion();
+  const codeRef = useRef<HTMLDivElement>(null);
 
   const step = spec.steps[Math.min(stepIndex, total - 1)];
   const moduleName = useMemo(() => {
@@ -55,12 +63,30 @@ export function Player({
     setStepIndex((index) => Math.max(index - 1, 0));
   }, []);
   const finish = useCallback(() => setPlaying(false), []);
-  const openFile = useCallback((path: string) => setPinned(path), []);
+  const openFile = useCallback((path: string) => {
+    setPinned(path);
+    setPinnedLines(null);
+  }, []);
+  const openRef = useCallback(
+    (ref: AskRef) => {
+      setPinned(ref.file);
+      setPinnedLines(ref.lines);
+      const ownerModule = spec.modules.find((entry) => entry.files.includes(ref.file));
+      if (ownerModule) setGlowModuleId(ownerModule.id);
+      codeRef.current?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    },
+    [reduced, spec.modules],
+  );
+  const onAskEvent = useCallback((event: NexusEvent) => {
+    setEvents((prev) => [event, ...prev]);
+  }, []);
 
   useNarration({ text: narration, stepIndex, depth, playing, voice, isLast, onAdvance: next, onFinish: finish });
 
   useEffect(() => {
     setPinned(null);
+    setPinnedLines(null);
+    setGlowModuleId(null);
   }, [stepIndex]);
 
   useEffect(() => {
@@ -97,7 +123,7 @@ export function Player({
   if (!step) return null;
 
   const codePath = pinned ?? step.file;
-  const codeLines = pinned ? null : step.lines;
+  const codeLines = pinned ? pinnedLines : step.lines;
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
@@ -108,10 +134,10 @@ export function Player({
           data-tour-map
           className="h-[38vh] min-h-[220px] shrink-0 overflow-hidden rounded-2xl border border-border bg-surface lg:h-full lg:min-h-0"
         >
-          <TourMap spec={spec} stepIndex={stepIndex} onOpenFile={openFile} />
+          <TourMap spec={spec} stepIndex={stepIndex} glowModuleId={glowModuleId} onOpenFile={openFile} />
         </div>
 
-        <div className="flex min-w-0 shrink-0 flex-col gap-3 lg:min-h-0">
+        <div className="flex min-w-0 shrink-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <StepCard
             moduleName={moduleName}
             title={step.title}
@@ -119,9 +145,19 @@ export function Player({
             depth={depth}
             stepIndex={stepIndex}
           />
+          <AskBox
+            owner={owner}
+            repo={repo}
+            stepId={step.id}
+            stepIndex={stepIndex}
+            depth={depth}
+            onRef={openRef}
+            onEvent={onAskEvent}
+          />
           <div
+            ref={codeRef}
             data-tour-code
-            className="flex h-[46vh] max-h-[50vh] min-h-0 min-w-0 lg:h-auto lg:max-h-none lg:flex-1"
+            className="flex h-[46vh] max-h-[50vh] min-h-0 min-w-0 lg:h-auto lg:max-h-none lg:min-h-[220px] lg:flex-1"
           >
             <CodePanel path={codePath} code={code[codePath]} lines={codeLines} />
           </div>

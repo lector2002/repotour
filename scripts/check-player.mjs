@@ -94,6 +94,29 @@ async function checkPhone(browser, step) {
   const noHScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   record(`phone step ${step}: no horizontal scroll`, noHScroll);
 
+  const center = await page.evaluate(() => {
+    const map = document.querySelector("[data-tour-map]")?.getBoundingClientRect();
+    const node = document
+      .querySelector("[data-tour-map] .react-flow__node[data-id] [data-active='true']")
+      ?.getBoundingClientRect();
+    if (!map || !node) return null;
+    return {
+      x: (node.x + node.width / 2 - map.x) / map.width,
+      y: (node.y + node.height / 2 - map.y) / map.height,
+    };
+  });
+  const centered =
+    Boolean(center) &&
+    center.x >= 0.2 &&
+    center.x <= 0.8 &&
+    center.y >= 0.2 &&
+    center.y <= 0.8;
+  record(
+    `phone step ${step}: current node centered in the middle 60%`,
+    centered,
+    center ? `x=${center.x.toFixed(2)} y=${center.y.toFixed(2)}` : "missing",
+  );
+
   const stepText = await page.locator("text=/Step \\d+ \\/ \\d+/").first().isVisible().catch(() => false);
   record(`phone step ${step}: transport shows "Step n / N"`, stepText);
 
@@ -134,12 +157,69 @@ async function checkPhone(browser, step) {
   await page.close();
 }
 
+async function checkAsk(browser, step) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=${step}`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const started = Date.now();
+  await page.locator("[data-ask-box] button", { hasText: "Ask about this" }).first().click();
+  await page.locator("[data-ask-box] input").fill("Where is this used?");
+  await page.locator("[data-ask-send]").click();
+
+  let chip = null;
+  let waitError = "";
+  try {
+    await page.locator("[data-ask-ref]").first().waitFor({ state: "visible", timeout: 60000 });
+    chip = page.locator("[data-ask-ref]").first();
+  } catch (error) {
+    chip = null;
+    waitError = error instanceof Error ? error.message.split("\n")[0] : String(error);
+  }
+  const elapsed = ((Date.now() - started) / 1000).toFixed(1);
+  const chipText = chip ? await chip.textContent() : null;
+  record(
+    `ask step ${step}: answer arrives with a ref chip within 60 s`,
+    Boolean(chipText && /\S+:\d+-\d+/.test(chipText)),
+    chipText ? `${chipText.trim()} in ${elapsed}s` : `no ref chip in ${elapsed}s ${waitError}`,
+  );
+
+  const answered = await page.locator("[data-ask-box] p.text-sm").first().textContent().catch(() => null);
+  record(
+    `ask step ${step}: answer text is 2+ sentences`,
+    Boolean(answered && answered.trim().length > 40),
+    answered ? `${answered.trim().slice(0, 48)}…` : "missing",
+  );
+
+  if (chip) {
+    await chip.click();
+    await page.waitForTimeout(900);
+    const applied = await page.evaluate(() => {
+      const header = document.querySelector("[data-tour-code-panel] header")?.textContent ?? "";
+      const active = document.querySelector("[data-tour-map] .react-flow__node[data-id] [data-active='true']");
+      return { header: header.trim(), glow: active?.getAttribute("data-module") ?? null };
+    });
+    const chipPath = (chipText ?? "").split(":")[0]?.trim() ?? "";
+    record(
+      `ask step ${step}: ref chip drives the code panel and map glow`,
+      Boolean(chipPath) && applied.header.includes(chipPath) && Boolean(applied.glow),
+      `panel "${applied.header}" glow "${applied.glow}"`,
+    );
+  }
+
+  record(`ask step ${step}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 const browser = await chromium.launch();
 try {
   await checkDesktop(browser, 1);
   await checkDesktop(browser, 3);
   await checkPhone(browser, 1);
   await checkPhone(browser, 3);
+  await checkAsk(browser, 3);
 } finally {
   await browser.close();
 }
