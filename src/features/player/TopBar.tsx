@@ -8,9 +8,10 @@ type Props = {
   repo: string;
   sha: string;
   onOpenNexus: () => void;
+  onMakeVideo: () => void;
 };
 
-export function TopBar({ owner, repo, sha, onOpenNexus }: Props) {
+export function TopBar({ owner, repo, sha, onOpenNexus, onMakeVideo }: Props) {
   const [copied, setCopied] = useState(false);
 
   async function copyLink() {
@@ -52,9 +53,8 @@ export function TopBar({ owner, repo, sha, onOpenNexus }: Props) {
         </button>
         <button
           type="button"
-          disabled
-          title="Video export arrives in Task 07"
-          className="hidden rounded-full border border-border bg-raised px-3 py-1.5 text-xs text-muted opacity-50 sm:block"
+          onClick={onMakeVideo}
+          className="hidden rounded-full border border-border bg-raised px-3 py-1.5 text-xs text-muted hover:border-accent/40 hover:text-accent sm:block"
         >
           Make video
         </button>

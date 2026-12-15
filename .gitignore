@@ -9,3 +9,7 @@ output/card*.html
 output/card*.png
 output/needs-you.html
 tsconfig.tsbuildinfo
+output/proof/**/*.mp4
+output/proof/**/*.webm
+output/proof/*.mp4
+output/proof/*.webm

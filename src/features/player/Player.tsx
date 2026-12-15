@@ -10,6 +10,7 @@ import { StepCard } from "./StepCard";
 import { TopBar } from "./TopBar";
 import { TourMap } from "./TourMap";
 import { Transport } from "./Transport";
+import { VideoDialog } from "@/features/video/VideoDialog";
 import type { Depth, TourPayload } from "./types";
 import { buildSearch, clampStep, type PlayerUrlState } from "./urlState";
 import { useNarration } from "./useNarration";
@@ -43,6 +44,7 @@ export function Player({
   const [pinnedLines, setPinnedLines] = useState<[number, number] | null>(null);
   const [glowModuleId, setGlowModuleId] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [video, setVideo] = useState(false);
   const [events, setEvents] = useState<NexusEvent[]>(recorded);
   const reduced = useReducedMotion();
   const codeRef = useRef<HTMLDivElement>(null);
@@ -127,7 +129,13 @@ export function Player({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <TopBar owner={owner} repo={repo} sha={spec.meta.sha} onOpenNexus={() => setDrawer(true)} />
+      <TopBar
+        owner={owner}
+        repo={repo}
+        sha={spec.meta.sha}
+        onOpenNexus={() => setDrawer(true)}
+        onMakeVideo={() => setVideo(true)}
+      />
 
       <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-40 pt-3 lg:grid lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:overflow-hidden lg:px-4 lg:pb-4 lg:pt-4">
         <div
@@ -181,6 +189,15 @@ export function Player({
       </div>
 
       <NexusDrawer open={drawer} events={events} onClose={() => setDrawer(false)} />
+
+      <VideoDialog
+        open={video}
+        owner={owner}
+        repo={repo}
+        spec={spec}
+        code={code}
+        onClose={() => setVideo(false)}
+      />
     </div>
   );
 }
