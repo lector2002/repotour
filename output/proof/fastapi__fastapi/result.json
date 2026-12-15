@@ -1,0 +1,130 @@
+{
+  "repo": "fastapi/fastapi",
+  "baseUrl": "http://localhost:4000",
+  "startedAt": "2026-12-15T10:41:16.231Z",
+  "steps": [
+    {
+      "step": 1,
+      "name": "landing-url-typed",
+      "file": "01-landing-url-typed.png",
+      "pass": true,
+      "ms": 257,
+      "detail": "typed fastapi/fastapi"
+    },
+    {
+      "step": 2,
+      "name": "analysis-nexus-streaming",
+      "file": "02-analysis-nexus-streaming.png",
+      "pass": true,
+      "ms": 5979,
+      "detail": "25 events visible, models: glm-5p3-flash, deepseek-v4p1-flash-1017-ultrafast"
+    },
+    {
+      "step": 3,
+      "name": "analysis-finished",
+      "file": "03-analysis-finished.png",
+      "pass": true,
+      "ms": 48000,
+      "detail": "player ready via map with 7 modules"
+    },
+    {
+      "step": 4,
+      "name": "player-step-1",
+      "file": "04-player-step-1.png",
+      "pass": true,
+      "ms": 1055,
+      "detail": "Step 1 / 12"
+    },
+    {
+      "step": 5,
+      "name": "player-next-twice",
+      "file": "05-player-next-twice.png",
+      "pass": true,
+      "ms": 2099,
+      "detail": "Step 3 / 12"
+    },
+    {
+      "step": 6,
+      "name": "depth-beginner",
+      "file": "06-depth-beginner.png",
+      "pass": true,
+      "ms": 1037,
+      "detail": "Beginner narration selected"
+    },
+    {
+      "step": 7,
+      "name": "depth-expert",
+      "file": "07-depth-expert.png",
+      "pass": true,
+      "ms": 1010,
+      "detail": "Expert narration selected"
+    },
+    {
+      "step": 8,
+      "name": "module-popover",
+      "file": "08-module-popover.png",
+      "pass": true,
+      "ms": 647,
+      "detail": "Package initializer that re-exports the framework's application, routing, parame"
+    },
+    {
+      "step": 9,
+      "name": "ask-with-refs",
+      "file": "09-ask-with-refs.png",
+      "pass": true,
+      "ms": 3147,
+      "detail": "1 refs, answer 665 chars"
+    },
+    {
+      "step": 10,
+      "name": "nexus-drawer",
+      "file": "10-nexus-drawer.png",
+      "pass": true,
+      "ms": 1167,
+      "detail": "deepseek-v4p1-flash-1017-ultrafast: 391, glm-5p3-flash: 25"
+    },
+    {
+      "step": 11,
+      "name": "video-rendering",
+      "file": "11-video-rendering.png",
+      "pass": true,
+      "ms": 3718,
+      "detail": "recording phase visible"
+    },
+    {
+      "step": 12,
+      "name": "video-done",
+      "file": "12-video-done.png",
+      "pass": true,
+      "ms": 89191,
+      "detail": "video/mp4 5.2 MB 90 s"
+    },
+    {
+      "step": 13,
+      "name": "phone-player",
+      "file": "13-phone-player.png",
+      "pass": true,
+      "ms": 2708,
+      "detail": "390x844, Step 1 / 12"
+    }
+  ],
+  "modelCounts": [
+    {
+      "model": "deepseek-v4p1-flash-1017-ultrafast",
+      "calls": 391
+    },
+    {
+      "model": "glm-5p3-flash",
+      "calls": 25
+    }
+  ],
+  "video": {
+    "file": "tour.mp4",
+    "mime": "video/mp4",
+    "size": 5222907,
+    "durationMs": 90019
+  },
+  "finishedAt": "2026-12-15T10:43:56.332Z",
+  "elapsedMs": 160101,
+  "pageErrors": []
+}
