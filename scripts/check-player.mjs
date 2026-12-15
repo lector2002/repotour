@@ -520,6 +520,46 @@ async function checkPopover(browser, viewport, label) {
   await page.close();
 }
 
+async function checkOverlayEscape(browser, viewport, label) {
+  const page = await browser.newPage({ viewport });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=1`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  for (const [buttonLabel, dialogName] of [
+    ["Make video", "Make video"],
+    ["Nexus", "Nexus run"],
+  ]) {
+    const opener = page.locator(`button[aria-label="${buttonLabel}"]`).first();
+    await opener.click();
+    const dialog = page.locator(`[role="dialog"][aria-label="${dialogName}"]`);
+    const opened = await dialog
+      .waitFor({ state: "visible", timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    const focusedInDialog = await page.evaluate((name) => {
+      const active = document.activeElement;
+      return Boolean(active && active.closest(`[role="dialog"][aria-label="${name}"]`));
+    }, dialogName);
+    await page.keyboard.press("Escape");
+    const closed = await dialog
+      .waitFor({ state: "hidden", timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    await page.waitForTimeout(100);
+    const focusedLabel = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
+    record(
+      `${label}: Escape closes ${dialogName} and returns focus to ${buttonLabel}`,
+      opened && focusedInDialog && closed && focusedLabel === buttonLabel,
+      `opened=${opened} focusIn=${focusedInDialog} closed=${closed} focus="${focusedLabel}"`,
+    );
+  }
+
+  record(`${label}: overlay Escape no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 async function checkNarrationMarkup(browser) {
   const page = await browser.newPage({ viewport: DESKTOP });
   const errors = [];
@@ -741,6 +781,8 @@ try {
   await checkMapFits(browser, 13);
   await checkPopover(browser, DESKTOP, "popover desktop");
   await checkPopover(browser, PHONE, "popover phone");
+  await checkOverlayEscape(browser, DESKTOP, "overlay desktop");
+  await checkOverlayEscape(browser, PHONE, "overlay phone");
   await checkNarrationMarkup(browser);
   await checkPhoneTargets(browser);
   await checkMapEdges(browser);

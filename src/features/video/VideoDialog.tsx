@@ -60,6 +60,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
   const [error, setError] = useState<string | null>(null);
   const [depthOpen, setDepthOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const urlRef = useRef<string | null>(null);
 
@@ -138,6 +139,22 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
     if (!open) reset();
   }, [open, reset]);
 
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.focus();
+    return () => opener?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && phase !== "recording") close();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [close, open, phase]);
+
   const busy = phase === "preparing" || phase === "recording";
   const percent = progress.totalMs > 0 ? Math.min(progress.elapsedMs / progress.totalMs, 1) : 0;
   const filename = `repotour-${owner}-${repo}.${result?.extension ?? "webm"}`;
@@ -155,8 +172,10 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
         >
           <button type="button" aria-label="Close video dialog" onClick={close} className="absolute inset-0 bg-bg/80 backdrop-blur-sm" />
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-label="Make video"
+            tabIndex={-1}
             data-video-phase={phase}
             initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}

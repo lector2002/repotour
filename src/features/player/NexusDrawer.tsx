@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef } from "react";
 import type { NexusEvent } from "@/contracts";
 import { NexusPanel } from "@/features/nexus/NexusPanel";
 
@@ -11,6 +12,24 @@ type Props = {
 };
 
 export function NexusDrawer({ open, events, onClose }: Props) {
+  const drawerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    drawerRef.current?.focus();
+    return () => opener?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, open]);
+
   return (
     <AnimatePresence>
       {open ? (
@@ -29,8 +48,10 @@ export function NexusDrawer({ open, events, onClose }: Props) {
             className="absolute inset-0 bg-bg/70 backdrop-blur-sm"
           />
           <motion.aside
+            ref={drawerRef}
             role="dialog"
             aria-label="Nexus run"
+            tabIndex={-1}
             initial={{ x: 40, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}
