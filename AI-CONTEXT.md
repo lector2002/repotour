@@ -36,7 +36,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - 2026-12-15: Owner: open models only, routed by Nexus Auto. Do not add closed-model keys or change routing.
 
 ## Avoid
-- Never read or print `.env.local`. No GitHub remote, no push without the owner's yes.
+- Never read or print `.env.local`. Public repo: github.com/lector2002/repotour (`origin`, branch `main`); push as lector2002 with `GH_TOKEN=$(gh auth token -u lector2002)` and `-c credential.helper= -c "credential.helper=!gh auth git-credential"`; never switch the active gh account.
 - No code copied from earlier projects (buildathon rule).
 
 ## Last Session
