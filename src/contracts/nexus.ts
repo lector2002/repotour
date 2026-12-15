@@ -23,6 +23,7 @@ export const nexusEventSchema = z.object({
   ms: z.number().nonnegative().optional(),
   startedAt: z.number(),
   recorded: z.boolean().default(false),
+  cached: z.boolean().optional(),
 });
 
 export type NexusStage = z.infer<typeof nexusStageSchema>;

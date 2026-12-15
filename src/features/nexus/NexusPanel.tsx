@@ -22,6 +22,22 @@ function StatusIcon({ status }: { status: NexusEvent["status"] }) {
   return <span className="text-text">✕</span>;
 }
 
+function EventMeta({ event }: { event: NexusEvent }) {
+  return (
+    <span className="flex shrink-0 items-center gap-2 pl-16 sm:pl-0">
+      <span className="w-36 shrink-0 truncate font-mono text-[10px] text-muted" title={event.model}>
+        {event.model ?? ""}
+      </span>
+      <span className="w-10 shrink-0 text-right font-mono text-[10px] text-muted">
+        {event.completionTokens ? `${formatTokens(event.completionTokens)}t` : ""}
+      </span>
+      <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted">
+        {event.ms !== undefined ? formatDuration(event.ms) : ""}
+      </span>
+    </span>
+  );
+}
+
 function EventRow({ event }: { event: NexusEvent }) {
   return (
     <motion.li
@@ -30,22 +46,27 @@ function EventRow({ event }: { event: NexusEvent }) {
       transition={{ duration: 0.2, ease: "easeOut" }}
       data-nexus-event={event.stage}
       data-status={event.status}
-      className="flex items-center gap-2 rounded-lg border border-border/60 bg-raised/40 px-2.5 py-1.5 text-xs"
+      data-cached={event.cached ? "true" : undefined}
+      className="flex flex-col gap-1 rounded-lg border border-border/60 bg-raised/40 px-2.5 py-1.5 text-xs sm:flex-row sm:items-center sm:gap-2"
     >
-      <span className="w-14 shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 text-center font-mono text-[10px] uppercase tracking-wide text-muted">
-        {STAGE_CHIP[event.stage] ?? event.stage}
+      <span className="flex min-w-0 items-center gap-2 sm:flex-1">
+        <span className="w-14 shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 text-center font-mono text-[10px] uppercase tracking-wide text-muted">
+          {STAGE_CHIP[event.stage] ?? event.stage}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-mono text-text" title={event.label}>
+          {event.label}
+        </span>
+        {event.cached ? (
+          <span className="shrink-0 rounded border border-accent/40 bg-surface px-1 py-0.5 font-mono text-[9px] uppercase tracking-wide text-accent">
+            cached
+          </span>
+        ) : null}
+        <span className="w-4 shrink-0 text-right sm:hidden">
+          <StatusIcon status={event.status} />
+        </span>
       </span>
-      <span className="min-w-0 flex-1 truncate font-mono text-text" title={event.label}>
-        {event.label}
-      </span>
-      <span className="hidden shrink-0 font-mono text-[10px] text-muted sm:block">{event.model ?? ""}</span>
-      <span className="shrink-0 font-mono text-[10px] text-muted">
-        {event.completionTokens ? `${formatTokens(event.completionTokens)}t` : ""}
-      </span>
-      <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted">
-        {event.ms !== undefined ? formatDuration(event.ms) : ""}
-      </span>
-      <span className="w-4 shrink-0 text-right">
+      <EventMeta event={event} />
+      <span className="hidden w-4 shrink-0 text-right sm:block">
         <StatusIcon status={event.status} />
       </span>
     </motion.li>
@@ -155,8 +176,8 @@ export function NexusPanel({ events, running, error }: { events: NexusEvent[]; r
 
       <div>
         <h3 className="mb-2 text-[10px] uppercase tracking-wide text-muted">Events</h3>
-        <ul className="flex max-h-80 flex-col gap-1.5 overflow-y-auto">
-          {events.slice(0, 80).map((event) => (
+        <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto pr-1">
+          {events.map((event) => (
             <EventRow key={event.id} event={event} />
           ))}
         </ul>

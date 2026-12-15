@@ -22,8 +22,9 @@ export type AnalysisContext = {
   progress: (message: string, done: number, total: number) => void;
 };
 
-const REPLAY_GAP_MS = 15;
-const MAX_REPLAY_EVENTS = 300;
+const REPLAY_TOTAL_MS = 5000;
+const REPLAY_MIN_GAP_MS = 4;
+const REPLAY_MAX_GAP_MS = 40;
 const MAX_FALLBACK_SHARE = 0.2;
 const KEY_FILES = 60;
 
@@ -64,18 +65,41 @@ function ingestEvents(messages: Array<{ text: string; at: number }>, fileCount: 
   ];
 }
 
-async function replay(job: Job, meta: RepoMeta): Promise<void> {
+export function settledEvents(stored: NexusEvent[]): NexusEvent[] {
+  return stored.filter((event) => event.status !== "running" && event.status !== "retry");
+}
+
+export function replayGap(count: number): number {
+  if (count <= 0) return REPLAY_MIN_GAP_MS;
+  const gap = Math.round(REPLAY_TOTAL_MS / count);
+  return Math.min(REPLAY_MAX_GAP_MS, Math.max(REPLAY_MIN_GAP_MS, gap));
+}
+
+export async function publishReplay(
+  events: NexusEvent[],
+  onEvent: (event: NexusEvent, index: number, total: number) => void,
+  gapMs: number,
+): Promise<void> {
+  for (const [index, event] of events.entries()) {
+    onEvent(event, index, events.length);
+    if (index < events.length - 1) await wait(gapMs);
+  }
+}
+
+export async function replay(job: Job, meta: RepoMeta): Promise<void> {
   const stored = await readEvents(meta.owner, meta.repo, meta.sha);
-  const settled = stored.filter((event) => event.status !== "running" && event.status !== "retry");
-  const events = settled.slice(0, MAX_REPLAY_EVENTS).map((event) => ({ ...event, recorded: true }));
+  const events = settledEvents(stored).map((event) => ({ ...event, recorded: true }));
   if (events.length === 0) {
     events.push({ ...ingestEvent("Cached analysis", 0, Date.now()), recorded: true });
   }
-  for (const [index, event] of events.entries()) {
-    job.publish({ type: "nexus", event });
-    job.publish({ type: "progress", message: "Replaying recorded run", done: index + 1, total: events.length });
-    await wait(REPLAY_GAP_MS);
-  }
+  await publishReplay(
+    events,
+    (event, index, total) => {
+      job.publish({ type: "nexus", event });
+      job.publish({ type: "progress", message: "Replaying recorded run", done: index + 1, total });
+    },
+    replayGap(events.length),
+  );
   job.finish(meta.sha);
 }
 

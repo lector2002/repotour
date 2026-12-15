@@ -20,3 +20,4 @@ Every piece of RepoTour product code was written by Factory Droid running on Fir
 | 2026-12-15 17:22 | 08c E2E wait fix for analyze mode, 'Tour ready' progress state | 188cf3c0 (continued) | Done in 1 min |
 | 2026-12-15 17:26 | 08d Step card shows full long narration (own scroll) + check | 7b044bc1 (continued) | Done in 4 min; reviewer screenshot confirms |
 | 2026-12-15 17:51 | R2-1 Big repos: main package detection (fastapi picked `docs_src`), split any module over 15% of files by folder, name token and import clusters | 30051591-242f-4f61-927c-27011eddc2e4 | Done in 6 min, 33 turns; 173 tests; offline check: express, flask, fastapi max module share 15% (was 58%, 62%, 73%) |
+| 2026-12-15 17:57 | R2-2 Full Nexus replay: summary cache keeps the routed model, tokens and time; cache hits emit `cached` file rows; replay has no cap; panel lists every row with the model at every width | 9bdbff88-110d-477a-9229-d1a0b8e425d4 | Done in 1.6 min, 43 turns; 178 tests |

@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { fileRoleSchema, type FileSummary, type FileSymbol, type NexusEvent, type SourceFile } from "@/contracts";
 import { extractSymbols, type SymbolDef } from "@/server/ingest";
 import { extensionOf } from "@/server/ingest/paths";
 import { callJson, NexusApiError } from "@/server/nexus/client";
 import { mapLimit } from "@/server/nexus/pool";
-import { readSummary, summaryHash, writeSummary } from "./summaryCache";
+import { readSummary, summaryHash, writeSummary, type SummaryCall } from "./summaryCache";
 
 const CONCURRENCY = 16;
 const MAX_FILES = 400;
@@ -111,15 +112,43 @@ function buildPrompt(file: SourceFile, defined: SymbolDef[]): string {
   ].join("\n");
 }
 
+function lastDoneCall(events: NexusEvent[]): NexusEvent | null {
+  let last: NexusEvent | null = null;
+  for (const event of events) {
+    if (event.status === "done") last = event;
+  }
+  return last;
+}
+
+function cachedFileEvent(filePath: string, call: SummaryCall): NexusEvent {
+  return {
+    id: randomUUID(),
+    stage: "file",
+    label: filePath,
+    status: "done",
+    model: call.model,
+    promptTokens: call.promptTokens,
+    completionTokens: call.completionTokens,
+    ms: call.ms,
+    startedAt: Date.now(),
+    recorded: false,
+    cached: true,
+  };
+}
+
 async function summarizeFile(file: SourceFile, onEvent?: (event: NexusEvent) => void): Promise<FileSummary> {
   const noise = noiseSummary(file.path);
   if (noise) return noise;
 
   const hash = summaryHash(file.path, file.content);
   const cached = await readSummary(hash);
-  if (cached) return cached;
+  if (cached) {
+    onEvent?.(cachedFileEvent(file.path, cached.call));
+    return cached.summary;
+  }
 
   const defined = extractSymbols(file.content, file.path);
+  const seen: NexusEvent[] = [];
   try {
     const reply = await callJson({
       stage: "file",
@@ -130,7 +159,10 @@ async function summarizeFile(file: SourceFile, onEvent?: (event: NexusEvent) => 
       schemaName: "file_summary",
       reasoningEffort: "low",
       maxTokens: 4000,
-      onEvent,
+      onEvent: (event) => {
+        seen.push(event);
+        onEvent?.(event);
+      },
     });
     const summary: FileSummary = {
       path: file.path,
@@ -138,7 +170,18 @@ async function summarizeFile(file: SourceFile, onEvent?: (event: NexusEvent) => 
       summary: clampSummary(reply.summary),
       symbols: matchSymbols(defined, reply.symbols),
     };
-    await writeSummary(hash, summary);
+    const done = lastDoneCall(seen);
+    if (done?.model) {
+      await writeSummary(hash, {
+        summary,
+        call: {
+          model: done.model,
+          promptTokens: done.promptTokens ?? 0,
+          completionTokens: done.completionTokens ?? 0,
+          ms: done.ms ?? 0,
+        },
+      });
+    }
     return summary;
   } catch (error) {
     if (error instanceof NexusApiError) throw error;
