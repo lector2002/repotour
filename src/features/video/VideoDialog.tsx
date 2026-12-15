@@ -240,9 +240,10 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
                 <video
                   src={result.url}
                   poster={poster ?? undefined}
+                  preload="metadata"
                   controls
                   playsInline
-                  className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border"
+                  className="aspect-video w-full rounded-xl bg-surface pb-12 ring-1 ring-border"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-mono text-sm tabular-nums text-muted">

@@ -68,6 +68,22 @@ async function checkDesktop(browser, step) {
     `${label.toFixed(1)}px`,
   );
 
+  if (step === 1) {
+    const title = await page.evaluate(() => {
+      const h2 = document.querySelector("[data-narration]")?.closest("section")?.querySelector("h2");
+      if (!h2) return null;
+      const cs = getComputedStyle(h2);
+      const lineHeight = cs.lineHeight === "normal" ? Number.parseFloat(cs.fontSize) * 1.2 : Number.parseFloat(cs.lineHeight);
+      const height = h2.getBoundingClientRect().height;
+      return { height, lineHeight, ratio: lineHeight > 0 ? height / lineHeight : 0, text: h2.textContent?.trim() ?? "" };
+    });
+    record(
+      `desktop step ${step}: step title is one line`,
+      Boolean(title) && title.ratio < 1.6,
+      title ? `${Math.round(title.height)}px / ${Math.round(title.lineHeight)}px "${title.text}"` : "title missing",
+    );
+  }
+
   record(`desktop step ${step}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
   await page.close();
 }
@@ -119,7 +135,7 @@ async function checkPhone(browser, step) {
     const scrollTop = main.getBoundingClientRect().top;
     const t = transport.getBoundingClientRect();
     return {
-      order: map.top < card.top && card.top < panel.top && panel.top < ask.top,
+      order: map.top < card.top && card.top < ask.top && ask.top < panel.top,
       panelOffset: panel.top - scrollTop,
       transportHeight: t.height,
       transportBg: getComputedStyle(transport).backgroundColor,
@@ -130,7 +146,7 @@ async function checkPhone(browser, step) {
     };
   });
   record(
-    `phone step ${step}: column order is map, step card, code, ask`,
+    `phone step ${step}: column order is map, step card, Ask row, code`,
     Boolean(layout?.order),
     layout ? `code top ${Math.round(layout.panelOffset)}px` : "layout missing",
   );
@@ -138,6 +154,27 @@ async function checkPhone(browser, step) {
     `phone step ${step}: code panel top is under 1.6 viewport heights`,
     Boolean(layout) && layout.panelOffset < 844 * 1.6,
     layout ? `${Math.round(layout.panelOffset)}px < ${Math.round(844 * 1.6)}px` : "missing",
+  );
+  const phoneClear = await page.evaluate(() => {
+    const inter = (a, b) => Boolean(a && b) && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const btn = document.querySelector('button[aria-label="Expand map"]')?.getBoundingClientRect();
+    const nodes = [...document.querySelectorAll("[data-tour-map] .react-flow__node")].map((node) => node.getBoundingClientRect());
+    const ask = document.querySelector("[data-ask-box]")?.getBoundingClientRect();
+    const code = document.querySelector("[data-tour-code]")?.getBoundingClientRect();
+    return {
+      buttonOverNode: Boolean(btn) && nodes.some((node) => inter(btn, node)),
+      askOverCode: inter(ask, code),
+    };
+  });
+  record(
+    `phone step ${step}: Expand map button does not intersect any node`,
+    Boolean(phoneClear) && !phoneClear.buttonOverNode,
+    phoneClear ? (phoneClear.buttonOverNode ? "overlap" : "clear") : "missing",
+  );
+  record(
+    `phone step ${step}: Ask row does not intersect the code panel`,
+    Boolean(phoneClear) && !phoneClear.askOverCode,
+    phoneClear ? (phoneClear.askOverCode ? "overlap" : "clear") : "missing",
   );
   record(
     `phone step ${step}: transport is at most 112px tall with a solid background`,
@@ -438,10 +475,14 @@ async function popoverInside(page) {
     const popover = document.querySelector("[data-module-popover]");
     if (!popover) return null;
     const box = popover.getBoundingClientRect();
+    const inter = (a, b) => Boolean(a && b) && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const card = document.querySelector("[data-narration]")?.closest("section")?.getBoundingClientRect();
+    const code = document.querySelector("[data-tour-code]")?.getBoundingClientRect();
     return {
       visible: box.width > 0 && box.height > 0 && getComputedStyle(popover).visibility !== "hidden",
       inside:
         box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth + 1 && box.bottom <= window.innerHeight + 1,
+      overlaps: inter(box, card) || inter(box, code),
       box: `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}`,
     };
   });
@@ -467,6 +508,13 @@ async function checkPopover(browser, viewport, label) {
     Boolean(result?.visible && result?.inside),
     result ? result.box : "popover missing",
   );
+  if (viewport.width >= 1024) {
+    record(
+      `${label}: module popover does not overlap the step card or code panel`,
+      Boolean(result) && !result.overlaps,
+      result ? (result.overlaps ? "overlap" : "clear") : "popover missing",
+    );
+  }
 
   record(`${label}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
   await page.close();
@@ -578,6 +626,13 @@ async function checkPhoneTargets(browser) {
     "phone targets: step track keeps one 24px button per step named Go to step N",
     track.length > 0 && namedSteps && shortSteps.length === 0,
     `${track.length} steps, min height ${Math.min(...track.map((entry) => entry.h))}px`,
+  );
+
+  const ticks = await page.locator("[data-tour-dots] [data-step-tick]").count();
+  record(
+    "step track: one tick element per step",
+    track.length > 0 && ticks === track.length,
+    `${ticks} ticks for ${track.length} steps`,
   );
 
   const codeTop = await page.evaluate(() => {

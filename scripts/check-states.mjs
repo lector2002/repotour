@@ -119,7 +119,7 @@ async function checkRunning(browser, viewport, label) {
 
 async function checkBadUrl(browser, viewport, label) {
   await withPage(browser, viewport, async (page) => {
-    await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
     const input = page.getByLabel("GitHub repository");
     await input.fill("not a repo");
     await page.getByRole("button", { name: "Start tour" }).click();
@@ -137,6 +137,35 @@ async function checkBadUrl(browser, viewport, label) {
     const rgb = channels(color);
     const isError = rgb.length === 3 && Math.abs(rgb[0] - 248) <= 2 && Math.abs(rgb[1] - 113) <= 2 && Math.abs(rgb[2] - 113) <= 2;
     record(`${label} bad URL: message uses the error colour`, isError, color);
+  });
+}
+
+async function checkOpenTour(browser, viewport, label) {
+  await withPage(browser, viewport, async (page) => {
+    await page.goto(`${BASE}/tour/expressjs/express?analyze=1`, { waitUntil: "domcontentloaded" });
+    const done = await page
+      .waitForSelector('[data-analysis-status="done"]', { timeout: 30000 })
+      .then(() => true)
+      .catch(() => false);
+    const open = page.getByRole("button", { name: "Open the tour", exact: true });
+    const shown = await open
+      .waitFor({ state: "visible", timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    const box = shown ? await open.boundingBox().catch(() => null) : null;
+    const inView =
+      Boolean(box) &&
+      box.x >= 0 &&
+      box.y >= 0 &&
+      box.x + box.width <= viewport.width + 1 &&
+      box.y + box.height <= viewport.height + 1;
+    record(
+      `${label} analysis done: Open the tour is inside the viewport without scrolling`,
+      done && shown && inView,
+      box
+        ? `at ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)}`
+        : `done=${done} shown=${shown}`,
+    );
   });
 }
 
@@ -165,6 +194,7 @@ try {
     await checkCap(browser, viewport, label);
     await checkLoading(browser, viewport, label);
     await checkRunning(browser, viewport, label);
+    await checkOpenTour(browser, viewport, label);
     await checkBadUrl(browser, viewport, label);
   }
   await checkPhoneOverflow(browser);

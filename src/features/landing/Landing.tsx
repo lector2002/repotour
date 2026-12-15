@@ -21,10 +21,10 @@ export function Landing() {
         </span>
       </header>
 
-      <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center gap-10 pt-16 pb-10 lg:grid lg:grid-cols-[minmax(0,43fr)_minmax(0,57fr)] lg:items-center lg:gap-12 lg:pt-20 lg:pb-16">
+      <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center gap-10 pt-16 pb-10 lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)] lg:items-center lg:gap-12 lg:pt-20 lg:pb-16">
         <div className="flex flex-col">
           <h1
-            className="landing-rise max-w-[15ch] font-display text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] text-text lg:text-[64px]"
+            className="landing-rise max-w-[640px] font-display text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] text-text lg:text-[64px]"
             style={{ animationDelay: "40ms" }}
           >
             Watch any codebase explain itself.
@@ -58,6 +58,12 @@ export function Landing() {
               </li>
             ))}
           </ol>
+          <p
+            className="landing-rise mt-4 max-w-xl text-sm text-muted"
+            style={{ animationDelay: "300ms" }}
+          >
+            Express: 13 steps over 14 modules, 177 Nexus calls on 2 open models, a 90 s video.
+          </p>
         </div>
 
         <div

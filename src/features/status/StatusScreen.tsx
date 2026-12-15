@@ -34,7 +34,7 @@ export function StatusScreen({ numeral, icon, title, sentence, children, formVal
   const form = <RepoForm initialValue={formValue} showExamples={false} />;
   return (
     <main className="dot-grid relative flex min-h-dvh flex-col overflow-x-hidden">
-      <div className="relative mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center gap-8 px-4 py-16 sm:px-6">
+      <div className="relative mx-auto flex w-full max-w-[608px] flex-1 flex-col justify-center gap-8 px-4 py-16 sm:px-6">
         <Link
           href="/"
           className="w-fit font-display text-base font-semibold text-text hover:text-accent"

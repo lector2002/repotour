@@ -64,7 +64,7 @@ export function RepoForm({
         />
         <button
           type="submit"
-          className="h-14 shrink-0 rounded-xl bg-accent px-6 text-base font-medium text-bg hover:bg-accent-glow focus-visible:outline-none"
+          className="h-14 shrink-0 rounded-xl bg-accent px-6 text-base font-medium text-bg focus-visible:outline-none"
         >
           Start tour
         </button>
