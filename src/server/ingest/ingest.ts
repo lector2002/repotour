@@ -34,7 +34,7 @@ export function assembleBundle(
   edges: ImportEdge[],
 ): IngestBundle {
   const content = toContentMap(candidates);
-  const scores = rankFiles({ paths: candidates.map((file) => file.path), content, edges });
+  const scores = rankFiles({ paths: candidates.map((file) => file.path), content, edges, repoName: meta.repo });
   const keptPaths = topRanked(scores, MAX_RANKED_FILES);
   const byPath = new Map(candidates.map((file) => [file.path, file]));
   const ranked = keptPaths

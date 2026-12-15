@@ -15,6 +15,7 @@ import { isCiOrHiddenPath, isConfigPath, isDocPath, isTestPath } from "@/server/
 import { dirname, extensionOf } from "@/server/ingest/paths";
 import { countLines } from "@/server/ingest/text";
 import { isFixturePath } from "./fileSummaries";
+import { splitModules } from "./splitModules";
 
 export type RawModule = { id: string; name: string; description: string; files: string[] };
 export type RawFlow = { id: string; title: string; summary: string; steps: { moduleId: string; file: string; note: string }[] };
@@ -109,7 +110,11 @@ export function mergeSupportModules(modules: Module[]): Module[] {
   return merged;
 }
 
-export function repairModules(raw: RawModule[], files: SourceFile[]): { modules: Module[]; owner: Map<string, string> } {
+export function repairModules(
+  raw: RawModule[],
+  files: SourceFile[],
+  edges: ImportEdge[] = [],
+): { modules: Module[]; owner: Map<string, string> } {
   const paths = files.map((file) => file.path);
   const valid = new Set(paths);
   const owner = new Map<string, string>();
@@ -158,13 +163,7 @@ export function repairModules(raw: RawModule[], files: SourceFile[]): { modules:
 
   const kept = modules.filter((module) => module.files.length > 0);
   const merged = mergeSupportModules(kept);
-  if (merged === kept) return { modules: merged, owner };
-
-  const mergedOwner = new Map<string, string>();
-  for (const module of merged) {
-    for (const filePath of module.files) mergedOwner.set(filePath, module.id);
-  }
-  return { modules: merged, owner: mergedOwner };
+  return splitModules(merged, edges);
 }
 
 export function repairLines(
@@ -269,7 +268,7 @@ export function buildModuleEdges(modules: Module[], owner: Map<string, string>, 
 }
 
 export function validateSpec(input: ValidateInput): TourSpec {
-  const { modules, owner } = repairModules(input.modules, input.files);
+  const { modules, owner } = repairModules(input.modules, input.files, input.edges);
   const files = new Map(input.files.map((file) => [file.path, file]));
   const flows = repairFlows(input.flows, owner);
   const steps = repairSteps(input.steps, owner, files);

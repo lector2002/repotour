@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ImportEdge } from "@/contracts";
-import { MAX_RANKED_FILES, directoryPenalty, packageEntryTargets, rankFiles, topRanked } from "./rank";
+import { MAX_RANKED_FILES, directoryPenalty, isSupportPath, mainPackageDir, packageEntryTargets, rankFiles, topRanked } from "./rank";
 
-function score(paths: string[], contents: Record<string, string> = {}, edges: ImportEdge[] = []): Map<string, number> {
-  return rankFiles({ paths, content: new Map(Object.entries(contents)), edges });
+function score(
+  paths: string[],
+  contents: Record<string, string> = {},
+  edges: ImportEdge[] = [],
+  repoName?: string,
+): Map<string, number> {
+  return rankFiles({ paths, content: new Map(Object.entries(contents)), edges, repoName });
 }
 
 function order(scores: Map<string, number>): string[] {
@@ -209,5 +214,26 @@ describe("ranking: source base bonus", () => {
   it("gives no source bonus to tests, examples, docs, or CI", () => {
     const scores = score(["test/core.ts", "examples/core.ts", "docs/core.ts", ".github/core.ts"]);
     for (const value of scores.values()) expect(value).toBeLessThan(0);
+  });
+});
+
+describe("ranking: fastapi-like repos pick the real package", () => {
+  const fastapiFiles = Array.from({ length: 40 }, (_, index) => `fastapi/mod${index}.py`);
+  const docsFiles = Array.from({ length: 300 }, (_, index) => `docs_src/tutorial/mod${index}.py`);
+  const paths = [...fastapiFiles, ...docsFiles];
+
+  it("treats docs_src as a support folder", () => {
+    expect(mainPackageDir(paths, "fastapi")).toBe("fastapi");
+    expect(isSupportPath("docs_src/tutorial/mod0.py")).toBe(true);
+  });
+
+  it("keeps all 40 package files in the top 60", () => {
+    const scores = score(paths, {}, [], "fastapi");
+    const top = topRanked(scores, 60);
+    for (const filePath of fastapiFiles) expect(top).toContain(filePath);
+  });
+
+  it("prefers a top folder named after the repo over a larger one", () => {
+    expect(mainPackageDir(["extra/a.py", "extra/b.py", "extra/c.py", "my-pkg/d.py"], "my_pkg")).toBe("my-pkg");
   });
 });

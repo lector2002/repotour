@@ -55,12 +55,20 @@ export function packageEntryTargets(content: string | undefined): Set<string> {
   return targets;
 }
 
-function mainPackageDir(paths: string[]): string {
+function sameSegment(a: string, b: string): boolean {
+  const norm = (value: string) => value.toLowerCase().replace(/[-_]/g, "");
+  return norm(a) === norm(b);
+}
+
+export function mainPackageDir(paths: string[], repoName: string): string {
   const counts = new Map<string, number>();
   for (const filePath of paths) {
     if (!isSourcePath(filePath)) continue;
     const top = filePath.includes("/") ? (filePath.split("/")[0] ?? "") : "";
     counts.set(top, (counts.get(top) ?? 0) + 1);
+  }
+  for (const [dir, count] of counts) {
+    if (dir && count > 0 && sameSegment(dir, repoName)) return dir;
   }
   let best = "";
   let bestCount = 0;
@@ -130,6 +138,7 @@ export type RankInput = {
   paths: string[];
   content: Map<string, string>;
   edges: ImportEdge[];
+  repoName?: string;
 };
 
 export function scoreFile(filePath: string, ctx: EntryContext, inDegree: number): number {
@@ -148,7 +157,7 @@ export function rankFiles(input: RankInput): Map<string, number> {
   const ctx: EntryContext = {
     packageTargets,
     topInit: topInitPath(input.paths),
-    packageDir: mainPackageDir(input.paths),
+    packageDir: mainPackageDir(input.paths, input.repoName ?? ""),
   };
   const degrees = inDegrees(input.edges);
   const scored = new Map<string, number>();

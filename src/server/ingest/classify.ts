@@ -15,7 +15,7 @@ const TEST_DIRS = new Set([
   "bench",
 ]);
 
-const DOC_DIRS = new Set(["docs", "doc", "documentation"]);
+const DOC_DIRS = new Set(["docs", "doc", "documentation", "docs_src", "docs-src", "doc_src", "docs_source"]);
 
 export const MAIN_SOURCE_DIRS = new Set(["lib", "src", "app", "pkg", "internal", "cmd", "core", "source", "sources"]);
 
