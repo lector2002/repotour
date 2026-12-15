@@ -169,13 +169,22 @@ async function runRepo(browser, input) {
     "analysis-finished",
     async (file) => {
       const open = page.getByRole("button", { name: "Open the tour", exact: true });
-      if (await open.isVisible().catch(() => false)) await open.click();
+      const map = page.locator("[data-tour-map] .react-flow__node[data-id]").first();
+      const deadline = Date.now() + TIMEOUTS.analysis;
+      let found = null;
+      while (Date.now() < deadline && !found) {
+        if (await open.isVisible().catch(() => false)) found = "button";
+        else if (await map.isVisible().catch(() => false)) found = "map";
+        else await page.waitForTimeout(500);
+      }
+      if (!found) throw new Error(`Neither the tour button nor the map appeared within ${TIMEOUTS.analysis / 1000} s.`);
+      if (found === "button") await open.click();
       await waitForPlayer(page);
       const counts = await readModelCounts(page);
       if (counts.length > 0) result.modelCounts = counts;
       await shot(file);
       const nodes = await page.locator("[data-tour-map] .react-flow__node[data-id]").count();
-      return `player ready with ${nodes} modules`;
+      return `player ready via ${found} with ${nodes} modules`;
     },
     page,
   );

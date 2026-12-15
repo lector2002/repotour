@@ -49,7 +49,7 @@ export function AnalysisView({
         </p>
       </header>
 
-      <ProgressBar progress={progress} />
+      <ProgressBar progress={progress} complete={status === "done"} />
       <NexusPanel events={events} running={running} error={error} />
       {hold && status === "done" ? (
         <button

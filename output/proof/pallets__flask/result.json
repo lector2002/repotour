@@ -1,0 +1,130 @@
+{
+  "repo": "pallets/flask",
+  "baseUrl": "http://localhost:4000",
+  "startedAt": "2026-12-15T09:50:32.275Z",
+  "steps": [
+    {
+      "step": 1,
+      "name": "landing-url-typed",
+      "file": "01-landing-url-typed.png",
+      "pass": true,
+      "ms": 318,
+      "detail": "typed pallets/flask"
+    },
+    {
+      "step": 2,
+      "name": "analysis-nexus-streaming",
+      "file": "02-analysis-nexus-streaming.png",
+      "pass": true,
+      "ms": 35239,
+      "detail": "80 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3-flash"
+    },
+    {
+      "step": 3,
+      "name": "analysis-finished",
+      "file": "03-analysis-finished.png",
+      "pass": true,
+      "ms": 2441,
+      "detail": "player ready with 9 modules"
+    },
+    {
+      "step": 4,
+      "name": "player-step-1",
+      "file": "04-player-step-1.png",
+      "pass": true,
+      "ms": 1037,
+      "detail": "Step 1 / 14"
+    },
+    {
+      "step": 5,
+      "name": "player-next-twice",
+      "file": "05-player-next-twice.png",
+      "pass": true,
+      "ms": 2514,
+      "detail": "Step 3 / 14"
+    },
+    {
+      "step": 6,
+      "name": "depth-beginner",
+      "file": "06-depth-beginner.png",
+      "pass": true,
+      "ms": 1224,
+      "detail": "Beginner narration selected"
+    },
+    {
+      "step": 7,
+      "name": "depth-expert",
+      "file": "07-depth-expert.png",
+      "pass": true,
+      "ms": 1216,
+      "detail": "Expert narration selected"
+    },
+    {
+      "step": 8,
+      "name": "module-popover",
+      "file": "08-module-popover.png",
+      "pass": true,
+      "ms": 811,
+      "detail": "The public API surface plus the central Flask application object, its sans-IO ba"
+    },
+    {
+      "step": 9,
+      "name": "ask-with-refs",
+      "file": "09-ask-with-refs.png",
+      "pass": true,
+      "ms": 3443,
+      "detail": "2 refs, answer 563 chars"
+    },
+    {
+      "step": 10,
+      "name": "nexus-drawer",
+      "file": "10-nexus-drawer.png",
+      "pass": true,
+      "ms": 1561,
+      "detail": "deepseek-v4p1-flash-1017-ultrafast: 215, glm-5p3-flash: 18"
+    },
+    {
+      "step": 11,
+      "name": "video-rendering",
+      "file": "11-video-rendering.png",
+      "pass": true,
+      "ms": 3693,
+      "detail": "recording phase visible"
+    },
+    {
+      "step": 12,
+      "name": "video-done",
+      "file": "12-video-done.png",
+      "pass": true,
+      "ms": 89319,
+      "detail": "video/mp4 4.4 MB 90 s"
+    },
+    {
+      "step": 13,
+      "name": "phone-player",
+      "file": "13-phone-player.png",
+      "pass": true,
+      "ms": 2814,
+      "detail": "390x844, Step 1 / 14"
+    }
+  ],
+  "modelCounts": [
+    {
+      "model": "deepseek-v4p1-flash-1017-ultrafast",
+      "calls": 215
+    },
+    {
+      "model": "glm-5p3-flash",
+      "calls": 18
+    }
+  ],
+  "video": {
+    "file": "tour.mp4",
+    "mime": "video/mp4",
+    "size": 4378834,
+    "durationMs": 89969
+  },
+  "finishedAt": "2026-12-15T09:52:57.963Z",
+  "elapsedMs": 145688,
+  "pageErrors": []
+}

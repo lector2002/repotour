@@ -17,3 +17,4 @@ Every piece of RepoTour product code was written by Factory Droid running on Fir
 | 2026-12-15 16:21 | 07 Video export: canvas renderer, timeline, MediaRecorder, dialog | 3ddd627e-5448-46c6-aff7-a0699994225c | Done in 2.6 min; 161 tests; reviewer render: 90 s H.264 MP4 1280x720, 3.9 MB |
 | 2026-12-15 16:29 | 08 E2E proof script, README, .env.example, aria labels and test hooks | 188cf3c0-0da5-4ccd-9651-09af56741007 | Done in ~9 min; typecheck + build pass |
 | 2026-12-15 16:46 | 08b Stalled-job watchdog, GitHub fetch timeouts, SSE heartbeat, event-row overlap | 188cf3c0 (continued) | Done in 1.5 min; 167 tests |
+| 2026-12-15 17:22 | 08c E2E wait fix for analyze mode, 'Tour ready' progress state | 188cf3c0 (continued) | Done in 1 min |

@@ -1,0 +1,125 @@
+{
+  "repo": "local/self",
+  "baseUrl": "http://localhost:4000",
+  "startedAt": "2026-12-15T09:57:51.952Z",
+  "steps": [
+    {
+      "step": 1,
+      "name": "landing-url-typed",
+      "file": "01-landing-url-typed.png",
+      "pass": true,
+      "ms": 324,
+      "detail": "typed local/self"
+    },
+    {
+      "step": 2,
+      "name": "analysis-nexus-streaming",
+      "file": "02-analysis-nexus-streaming.png",
+      "pass": true,
+      "ms": 35268,
+      "detail": "13 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3-flash"
+    },
+    {
+      "step": 3,
+      "name": "analysis-finished",
+      "file": "03-analysis-finished.png",
+      "pass": false,
+      "ms": 900022,
+      "detail": "locator.waitFor: Timeout 900000ms exceeded. Call log:"
+    },
+    {
+      "step": 4,
+      "name": "player-step-1",
+      "file": "04-player-step-1.png",
+      "pass": false,
+      "ms": 30001,
+      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+    },
+    {
+      "step": 5,
+      "name": "player-next-twice",
+      "file": "05-player-next-twice.png",
+      "pass": false,
+      "ms": 30012,
+      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+    },
+    {
+      "step": 6,
+      "name": "depth-beginner",
+      "file": "06-depth-beginner.png",
+      "pass": false,
+      "ms": 30005,
+      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+    },
+    {
+      "step": 7,
+      "name": "depth-expert",
+      "file": "07-depth-expert.png",
+      "pass": false,
+      "ms": 30003,
+      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+    },
+    {
+      "step": 8,
+      "name": "module-popover",
+      "file": "08-module-popover.png",
+      "pass": false,
+      "ms": 10004,
+      "detail": "locator.click: Timeout 10000ms exceeded. Call log:"
+    },
+    {
+      "step": 9,
+      "name": "ask-with-refs",
+      "file": "09-ask-with-refs.png",
+      "pass": false,
+      "ms": 30013,
+      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+    },
+    {
+      "step": 10,
+      "name": "nexus-drawer",
+      "file": "10-nexus-drawer.png",
+      "pass": false,
+      "ms": 30015,
+      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+    },
+    {
+      "step": 11,
+      "name": "video-rendering",
+      "file": "11-video-rendering.png",
+      "pass": false,
+      "ms": 30003,
+      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+    },
+    {
+      "step": 12,
+      "name": "video-done",
+      "file": "12-video-done.png",
+      "pass": false,
+      "ms": 300010,
+      "detail": "locator.waitFor: Timeout 300000ms exceeded. Call log:"
+    },
+    {
+      "step": 13,
+      "name": "phone-player",
+      "file": "13-phone-player.png",
+      "pass": true,
+      "ms": 2828,
+      "detail": "390x844, Step 1 / 14"
+    }
+  ],
+  "modelCounts": [
+    {
+      "model": "deepseek-v4p1-flash-1017-ultrafast",
+      "calls": 7
+    },
+    {
+      "model": "glm-5p3-flash",
+      "calls": 2
+    }
+  ],
+  "video": null,
+  "finishedAt": "2026-12-15T10:22:10.879Z",
+  "elapsedMs": 1458927,
+  "pageErrors": []
+}
