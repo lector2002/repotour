@@ -83,7 +83,16 @@ export function Player({
     setEvents((prev) => [event, ...prev]);
   }, []);
 
-  useNarration({ text: narration, stepIndex, depth, playing, voice, isLast, onAdvance: next, onFinish: finish });
+  const { beatMs, startedAt } = useNarration({
+    text: narration,
+    stepIndex,
+    depth,
+    playing,
+    voice,
+    isLast,
+    onAdvance: next,
+    onFinish: finish,
+  });
 
   useEffect(() => {
     setPinned(null);
@@ -152,6 +161,9 @@ export function Player({
             narration={narration}
             depth={depth}
             stepIndex={stepIndex}
+            playing={playing}
+            beatMs={beatMs}
+            startedAt={startedAt}
           />
           <AskBox
             owner={owner}
@@ -178,6 +190,8 @@ export function Player({
           total={total}
           playing={playing}
           voice={voice}
+          beatMs={beatMs}
+          startedAt={startedAt}
           depth={depth}
           onBack={back}
           onNext={next}

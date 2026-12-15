@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateNarrationMs, fallbackNarrationMs, pickEnglishVoice } from "./narration";
+import { beatMs, estimateNarrationMs, fallbackNarrationMs, pickEnglishVoice } from "./narration";
 import { languageForPath } from "./languages";
 import { buildSearch, clampStep, readUrlState } from "./urlState";
 
@@ -59,6 +59,13 @@ describe("narration timing", () => {
 
   it("arms the fallback at twice the estimate", () => {
     expect(fallbackNarrationMs("one two")).toBe(9000);
+  });
+
+  it("keeps a short video beat between 4 s and 11 s", () => {
+    const words = (n: number) => new Array(n).fill("word").join(" ");
+    expect(beatMs("one two")).toBe(4000);
+    expect(beatMs(words(30))).toBe(6900);
+    expect(beatMs(words(70))).toBe(11000);
   });
 
   it("prefers an English voice and the default one", () => {

@@ -2,7 +2,9 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { sentenceShares, splitSentences } from "./narration";
 import { DEPTH_LABEL, type Depth } from "./types";
+import { useBeatProgress } from "./useBeatProgress";
 import { useReducedMotion } from "./useReducedMotion";
 
 type Props = {
@@ -11,12 +13,25 @@ type Props = {
   narration: string;
   depth: Depth;
   stepIndex: number;
+  playing: boolean;
+  beatMs: number | null;
+  startedAt: number | null;
 };
 
-export function StepCard({ moduleName, title, narration, depth, stepIndex }: Props) {
+export function StepCard({
+  moduleName,
+  title,
+  narration,
+  depth,
+  stepIndex,
+  playing,
+  beatMs,
+  startedAt,
+}: Props) {
   const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [faded, setFaded] = useState(false);
+  const progress = useBeatProgress(beatMs, startedAt, playing);
 
   const measure = useCallback(() => {
     const el = scrollRef.current;
@@ -35,6 +50,18 @@ export function StepCard({ moduleName, title, narration, depth, stepIndex }: Pro
     for (const child of Array.from(el.children)) observer.observe(child);
     return () => observer.disconnect();
   }, [measure, stepIndex, depth, narration]);
+
+  const reveal = playing && !reduced;
+  const sentences = reveal ? splitSentences(narration) : [];
+  const shares = reveal ? sentenceShares(sentences) : [];
+  let boundary = 0;
+  const activeIndex = reveal
+    ? shares.findIndex((share) => {
+        boundary += share;
+        return progress < boundary;
+      })
+    : -1;
+  const spoken = activeIndex === -1 ? sentences.length : activeIndex;
 
   return (
     <section className="relative flex min-w-0 shrink-0 flex-col rounded-2xl border border-border bg-surface lg:max-h-[45%] lg:min-h-0">
@@ -60,7 +87,18 @@ export function StepCard({ moduleName, title, narration, depth, stepIndex }: Pro
             transition={{ duration: reduced ? 0 : 0.3, ease: "easeOut" }}
             className="text-sm leading-relaxed text-muted"
           >
-            {narration}
+            {reveal
+              ? sentences.map((sentence, index) => (
+                  <span
+                    key={index}
+                    className={index === spoken ? "text-text" : undefined}
+                    style={index > spoken ? { opacity: 0.35 } : undefined}
+                  >
+                    {sentence}
+                    {index < sentences.length - 1 ? " " : ""}
+                  </span>
+                ))
+              : narration}
           </motion.p>
         </AnimatePresence>
       </div>

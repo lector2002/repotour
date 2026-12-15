@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { ADVANCE_GAP_MS, estimateNarrationMs, fallbackNarrationMs, pickEnglishVoice } from "./narration";
+import { useEffect, useRef, useState } from "react";
+import {
+  ADVANCE_GAP_MS,
+  beatMs,
+  estimateNarrationMs,
+  fallbackNarrationMs,
+  pickEnglishVoice,
+} from "./narration";
 
 type Args = {
   text: string;
@@ -14,12 +20,26 @@ type Args = {
   onFinish: () => void;
 };
 
-export function useNarration({ text, stepIndex, depth, playing, voice, isLast, onAdvance, onFinish }: Args) {
+export type NarrationTiming = { beatMs: number | null; startedAt: number | null };
+
+const IDLE: NarrationTiming = { beatMs: null, startedAt: null };
+
+export function useNarration({
+  text,
+  stepIndex,
+  depth,
+  playing,
+  voice,
+  isLast,
+  onAdvance,
+  onFinish,
+}: Args): NarrationTiming {
   const advanceRef = useRef(onAdvance);
   const finishRef = useRef(onFinish);
   advanceRef.current = onAdvance;
   finishRef.current = onFinish;
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const [timing, setTiming] = useState<NarrationTiming>(IDLE);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -33,10 +53,15 @@ export function useNarration({ text, stepIndex, depth, playing, voice, isLast, o
   }, []);
 
   useEffect(() => {
-    if (!playing || !text.trim()) return;
+    if (!playing || !text.trim()) {
+      setTiming(IDLE);
+      return;
+    }
     const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
     const chosen = pickEnglishVoice(voicesRef.current);
     const canSpeak = Boolean(voice && synth && voicesRef.current.length > 0);
+    const duration = canSpeak ? estimateNarrationMs(text) : beatMs(text);
+    setTiming({ beatMs: duration, startedAt: Date.now() });
     const timers: number[] = [];
     let advanced = false;
     let cancelled = false;
@@ -69,7 +94,7 @@ export function useNarration({ text, stepIndex, depth, playing, voice, isLast, o
         later(finish, estimateNarrationMs(text));
       }
     } else {
-      later(finish, estimateNarrationMs(text));
+      later(finish, duration);
     }
 
     return () => {
@@ -78,4 +103,6 @@ export function useNarration({ text, stepIndex, depth, playing, voice, isLast, o
       synth?.cancel();
     };
   }, [text, stepIndex, depth, playing, voice, isLast]);
+
+  return timing;
 }

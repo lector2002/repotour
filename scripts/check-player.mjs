@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const BASE = "http://localhost:4000";
+const BASE = process.env.BASE_URL ?? "http://localhost:4000";
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
@@ -205,6 +205,32 @@ async function checkNarration(browser) {
   await page.close();
 }
 
+async function checkCamera(browser) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=1&voice=0&autoplay=1`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-tour-map] .react-flow__node", { timeout: 45000 });
+  await page.waitForTimeout(3000);
+
+  const scale = await page
+    .locator("[data-tour-map] .react-flow__viewport")
+    .first()
+    .evaluate((el) => {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+      return matrix.a;
+    })
+    .catch(() => 0);
+  record(
+    "camera: playback zooms onto the current step",
+    scale > 0.6,
+    `scale ${scale.toFixed(3)}`,
+  );
+
+  record("camera: no page errors", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 async function checkAsk(browser, step) {
   const page = await browser.newPage({ viewport: DESKTOP });
   const errors = [];
@@ -268,6 +294,7 @@ try {
   await checkPhone(browser, 1);
   await checkPhone(browser, 3);
   await checkNarration(browser);
+  await checkCamera(browser);
   await checkAsk(browser, 3);
 } finally {
   await browser.close();

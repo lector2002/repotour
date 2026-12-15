@@ -2,12 +2,15 @@
 
 import type { Depth } from "./types";
 import { DepthControl } from "./DepthControl";
+import { useBeatProgress } from "./useBeatProgress";
 
 type Props = {
   stepIndex: number;
   total: number;
   playing: boolean;
   voice: boolean;
+  beatMs: number | null;
+  startedAt: number | null;
   depth: Depth;
   onBack: () => void;
   onNext: () => void;
@@ -47,6 +50,8 @@ export function Transport({
   total,
   playing,
   voice,
+  beatMs,
+  startedAt,
   depth,
   onBack,
   onNext,
@@ -55,6 +60,8 @@ export function Transport({
   onJump,
   onDepth,
 }: Props) {
+  const progress = useBeatProgress(beatMs, startedAt, playing);
+
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-3 py-2.5 sm:px-4">
       <div className="flex items-center gap-2 sm:gap-3">
@@ -90,14 +97,22 @@ export function Transport({
               aria-label={`Go to step ${index + 1}`}
               aria-current={index === stepIndex}
               onClick={() => onJump(index)}
-              className={`h-1.5 min-w-1 flex-1 rounded-full transition-colors ${
+              className={`relative h-1.5 min-w-1 flex-1 overflow-hidden rounded-full transition-colors ${
                 index === stepIndex
-                  ? "bg-accent shadow-glow"
+                  ? "bg-accent/25"
                   : index < stepIndex
                     ? "bg-accent/40"
                     : "bg-border hover:bg-muted/60"
               }`}
-            />
+            >
+              {index === stepIndex ? (
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-0 rounded-full bg-accent shadow-glow"
+                  style={{ width: `${Math.round(progress * 100)}%` }}
+                />
+              ) : null}
+            </button>
           ))}
         </div>
 

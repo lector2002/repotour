@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -17,7 +17,7 @@ import { useReducedMotion } from "./useReducedMotion";
 
 const nodeTypes = { module: ModuleNode };
 
-const FOCUS_DURATION_MS = 900;
+const FOCUS_DURATION_MS = 650;
 const OVERVIEW_PADDING = "8%";
 const FOCUS_PADDING = "2%";
 const MIN_FOCUS_ZOOM = 0.95;
@@ -280,10 +280,10 @@ function TourFlow({ spec, stepIndex, glowModuleId, onOpenFile }: Props) {
   );
 }
 
-export function TourMap(props: Props) {
+export const TourMap = memo(function TourMap(props: Props) {
   return (
     <ReactFlowProvider>
       <TourFlow {...props} />
     </ReactFlowProvider>
   );
-}
+});
