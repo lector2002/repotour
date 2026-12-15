@@ -1,14 +1,14 @@
 {
   "repo": "expressjs/express",
   "baseUrl": "http://localhost:4000",
-  "startedAt": "2026-12-15T09:48:07.493Z",
+  "startedAt": "2026-12-15T11:41:57.346Z",
   "steps": [
     {
       "step": 1,
       "name": "landing-url-typed",
       "file": "01-landing-url-typed.png",
       "pass": true,
-      "ms": 428,
+      "ms": 336,
       "detail": "typed expressjs/express"
     },
     {
@@ -16,39 +16,39 @@
       "name": "analysis-nexus-streaming",
       "file": "02-analysis-nexus-streaming.png",
       "pass": true,
-      "ms": 35260,
-      "detail": "15 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3-flash"
+      "ms": 6568,
+      "detail": "142 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3-flash"
     },
     {
       "step": 3,
       "name": "analysis-finished",
       "file": "03-analysis-finished.png",
       "pass": true,
-      "ms": 2509,
-      "detail": "player ready with 9 modules"
+      "ms": 3509,
+      "detail": "player ready via button with 14 modules"
     },
     {
       "step": 4,
       "name": "player-step-1",
       "file": "04-player-step-1.png",
       "pass": true,
-      "ms": 1097,
-      "detail": "Step 1 / 11"
+      "ms": 1037,
+      "detail": "Step 1 / 13"
     },
     {
       "step": 5,
       "name": "player-next-twice",
       "file": "05-player-next-twice.png",
       "pass": true,
-      "ms": 2396,
-      "detail": "Step 3 / 11"
+      "ms": 2107,
+      "detail": "Step 3 / 13"
     },
     {
       "step": 6,
       "name": "depth-beginner",
       "file": "06-depth-beginner.png",
       "pass": true,
-      "ms": 1069,
+      "ms": 1019,
       "detail": "Beginner narration selected"
     },
     {
@@ -56,7 +56,7 @@
       "name": "depth-expert",
       "file": "07-depth-expert.png",
       "pass": true,
-      "ms": 1043,
+      "ms": 1002,
       "detail": "Expert narration selected"
     },
     {
@@ -64,31 +64,31 @@
       "name": "module-popover",
       "file": "08-module-popover.png",
       "pass": true,
-      "ms": 766,
-      "detail": "Re-exports the Express application factory as the package's public entry point.i"
+      "ms": 677,
+      "detail": "Creates the Express application factory and exposes the core prototypes, router,"
     },
     {
       "step": 9,
       "name": "ask-with-refs",
       "file": "09-ask-with-refs.png",
       "pass": true,
-      "ms": 3705,
-      "detail": "1 refs, answer 627 chars"
+      "ms": 3127,
+      "detail": "2 refs, answer 823 chars"
     },
     {
       "step": 10,
       "name": "nexus-drawer",
       "file": "10-nexus-drawer.png",
       "pass": true,
-      "ms": 1263,
-      "detail": "deepseek-v4p1-flash-1017-ultrafast: 13, glm-5p3-flash: 2"
+      "ms": 1189,
+      "detail": "deepseek-v4p1-flash-1017-ultrafast: 174, glm-5p3-flash: 3"
     },
     {
       "step": 11,
       "name": "video-rendering",
       "file": "11-video-rendering.png",
       "pass": true,
-      "ms": 3757,
+      "ms": 3815,
       "detail": "recording phase visible"
     },
     {
@@ -96,35 +96,35 @@
       "name": "video-done",
       "file": "12-video-done.png",
       "pass": true,
-      "ms": 88651,
-      "detail": "video/mp4 4.3 MB 90 s"
+      "ms": 88966,
+      "detail": "video/mp4 4.9 MB 90 s"
     },
     {
       "step": 13,
       "name": "phone-player",
       "file": "13-phone-player.png",
       "pass": true,
-      "ms": 2749,
-      "detail": "390x844, Step 1 / 11"
+      "ms": 2642,
+      "detail": "390x844, Step 1 / 13"
     }
   ],
   "modelCounts": [
     {
       "model": "deepseek-v4p1-flash-1017-ultrafast",
-      "calls": 13
+      "calls": 174
     },
     {
       "model": "glm-5p3-flash",
-      "calls": 2
+      "calls": 3
     }
   ],
   "video": {
     "file": "tour.mp4",
     "mime": "video/mp4",
-    "size": 4272569,
-    "durationMs": 89990
+    "size": 4866811,
+    "durationMs": 90009
   },
-  "finishedAt": "2026-12-15T09:50:32.273Z",
-  "elapsedMs": 144780,
+  "finishedAt": "2026-12-15T11:43:53.433Z",
+  "elapsedMs": 116087,
   "pageErrors": []
 }

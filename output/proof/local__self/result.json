@@ -1,14 +1,14 @@
 {
   "repo": "local/self",
   "baseUrl": "http://localhost:4000",
-  "startedAt": "2026-12-15T10:23:22.101Z",
+  "startedAt": "2026-12-15T11:44:00.853Z",
   "steps": [
     {
       "step": 1,
       "name": "landing-url-typed",
       "file": "01-landing-url-typed.png",
       "pass": true,
-      "ms": 480,
+      "ms": 353,
       "detail": "typed local/self"
     },
     {
@@ -16,23 +16,23 @@
       "name": "analysis-nexus-streaming",
       "file": "02-analysis-nexus-streaming.png",
       "pass": true,
-      "ms": 6533,
-      "detail": "7 events visible, models: glm-5p3-flash, deepseek-v4p1-flash-1017-ultrafast"
+      "ms": 6393,
+      "detail": "64 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3"
     },
     {
       "step": 3,
       "name": "analysis-finished",
       "file": "03-analysis-finished.png",
       "pass": true,
-      "ms": 60738,
-      "detail": "player ready via button with 9 modules"
+      "ms": 31210,
+      "detail": "player ready via button with 10 modules"
     },
     {
       "step": 4,
       "name": "player-step-1",
       "file": "04-player-step-1.png",
       "pass": true,
-      "ms": 1042,
+      "ms": 1033,
       "detail": "Step 1 / 14"
     },
     {
@@ -40,7 +40,7 @@
       "name": "player-next-twice",
       "file": "05-player-next-twice.png",
       "pass": true,
-      "ms": 2418,
+      "ms": 2239,
       "detail": "Step 3 / 14"
     },
     {
@@ -48,7 +48,7 @@
       "name": "depth-beginner",
       "file": "06-depth-beginner.png",
       "pass": true,
-      "ms": 1075,
+      "ms": 1047,
       "detail": "Beginner narration selected"
     },
     {
@@ -56,7 +56,7 @@
       "name": "depth-expert",
       "file": "07-depth-expert.png",
       "pass": true,
-      "ms": 1080,
+      "ms": 1050,
       "detail": "Expert narration selected"
     },
     {
@@ -64,31 +64,31 @@
       "name": "module-popover",
       "file": "08-module-popover.png",
       "pass": true,
-      "ms": 732,
-      "detail": "Next.js app shell, streaming API endpoints for analysis, tour and ask, the tour "
+      "ms": 692,
+      "detail": "Downloads or reads repository sources, filters and ranks files, builds the impor"
     },
     {
       "step": 9,
       "name": "ask-with-refs",
       "file": "09-ask-with-refs.png",
       "pass": true,
-      "ms": 3149,
-      "detail": "1 refs, answer 651 chars"
+      "ms": 3906,
+      "detail": "2 refs, answer 694 chars"
     },
     {
       "step": 10,
       "name": "nexus-drawer",
       "file": "10-nexus-drawer.png",
       "pass": true,
-      "ms": 1311,
-      "detail": "deepseek-v4p1-flash-1017-ultrafast: 15, glm-5p3-flash: 5, glm-5p3: 1"
+      "ms": 1204,
+      "detail": "deepseek-v4p1-flash-1017-ultrafast: 144, glm-5p3-flash: 7, glm-5p3: 1"
     },
     {
       "step": 11,
       "name": "video-rendering",
       "file": "11-video-rendering.png",
       "pass": true,
-      "ms": 3845,
+      "ms": 3881,
       "detail": "recording phase visible"
     },
     {
@@ -96,26 +96,26 @@
       "name": "video-done",
       "file": "12-video-done.png",
       "pass": true,
-      "ms": 89018,
-      "detail": "video/mp4 3.9 MB 90 s"
+      "ms": 88594,
+      "detail": "video/mp4 4.3 MB 90 s"
     },
     {
       "step": 13,
       "name": "phone-player",
       "file": "13-phone-player.png",
       "pass": true,
-      "ms": 2810,
+      "ms": 2569,
       "detail": "390x844, Step 1 / 14"
     }
   ],
   "modelCounts": [
     {
       "model": "deepseek-v4p1-flash-1017-ultrafast",
-      "calls": 15
+      "calls": 144
     },
     {
       "model": "glm-5p3-flash",
-      "calls": 5
+      "calls": 7
     },
     {
       "model": "glm-5p3",
@@ -125,10 +125,10 @@
   "video": {
     "file": "tour.mp4",
     "mime": "video/mp4",
-    "size": 3850585,
-    "durationMs": 90000
+    "size": 4298430,
+    "durationMs": 90010
   },
-  "finishedAt": "2026-12-15T10:26:16.435Z",
-  "elapsedMs": 174334,
+  "finishedAt": "2026-12-15T11:46:25.139Z",
+  "elapsedMs": 144286,
   "pageErrors": []
 }
