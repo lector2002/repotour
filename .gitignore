@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.local
+*.db
+.next/
+.droid-tasks/
+cache/
+output/card*.html
+output/card*.png
+output/needs-you.html
