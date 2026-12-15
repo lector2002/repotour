@@ -17,7 +17,7 @@ import { useReducedMotion } from "./useReducedMotion";
 
 const nodeTypes = { module: ModuleNode };
 
-const FOCUS_DURATION_MS = 650;
+const FOCUS_DURATION_MS = 480;
 const OVERVIEW_PADDING = "8%";
 const FOCUS_PADDING = "2%";
 const MIN_FOCUS_ZOOM = 0.95;
@@ -261,7 +261,7 @@ function TourFlow({ spec, stepIndex, glowModuleId, onOpenFile }: Props) {
         nodesFocusable={false}
         edgesFocusable={false}
         elementsSelectable={false}
-        attributionPosition="bottom-left"
+        attributionPosition="bottom-right"
         className="h-full w-full"
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--color-border)" />

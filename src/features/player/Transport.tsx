@@ -38,7 +38,7 @@ function ControlButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 min-w-9 items-center justify-center rounded-full border border-border bg-raised px-3 text-sm text-text transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
+      className="flex h-9 min-w-9 items-center justify-center rounded-lg bg-raised px-3 text-sm text-text hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
     >
       {children}
     </button>
@@ -63,7 +63,7 @@ export function Transport({
   const progress = useBeatProgress(beatMs, startedAt, playing);
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2.5">
+    <div className="panel flex flex-col gap-2 rounded-xl px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2.5">
       <div className="flex items-center gap-2 sm:gap-3">
         <ControlButton label="Back" onClick={onBack} disabled={stepIndex === 0}>
           <span aria-hidden>←</span>
@@ -73,7 +73,7 @@ export function Transport({
           type="button"
           aria-label={playing ? "Pause" : "Play"}
           onClick={onTogglePlay}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-accent/50 bg-accent text-bg shadow-glow hover:bg-accent-glow"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-bg hover:bg-accent-glow"
         >
           {playing ? (
             <span aria-hidden className="flex gap-1">
@@ -97,7 +97,7 @@ export function Transport({
               aria-label={`Go to step ${index + 1}`}
               aria-current={index === stepIndex}
               onClick={() => onJump(index)}
-              className={`relative h-1.5 min-w-1 flex-1 overflow-hidden rounded-full transition-colors ${
+              className={`relative h-1.5 min-w-1 flex-1 overflow-hidden rounded-lg ${
                 index === stepIndex
                   ? "bg-accent/25"
                   : index < stepIndex
@@ -108,7 +108,7 @@ export function Transport({
               {index === stepIndex ? (
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 left-0 rounded-full bg-accent shadow-glow"
+                  className="absolute inset-y-0 left-0 rounded-lg bg-accent"
                   style={{ width: `${Math.round(progress * 100)}%` }}
                 />
               ) : null}
@@ -132,7 +132,7 @@ export function Transport({
           type="button"
           aria-pressed={voice}
           onClick={onToggleVoice}
-          className="flex items-center gap-1.5 rounded-full border border-border bg-raised px-3 py-1 text-[11px] text-muted hover:text-text"
+          className="flex items-center gap-1.5 rounded-lg bg-raised px-2 py-1 text-xs text-muted hover:text-text"
         >
           <span aria-hidden>{voice ? "◉" : "○"}</span>
           Voice {voice ? "on" : "off"}

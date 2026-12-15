@@ -1,5 +1,15 @@
+import type { Metadata } from "next";
 import { TourView } from "@/features/player/TourView";
 import { readUrlState, type SearchParams } from "@/features/player/urlState";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ owner: string; repo: string }>;
+}): Promise<Metadata> {
+  const { owner, repo } = await params;
+  return { title: `${decodeURIComponent(owner)}/${decodeURIComponent(repo)} tour · RepoTour` };
+}
 
 export default async function TourPage({
   params,

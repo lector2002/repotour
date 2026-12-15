@@ -193,7 +193,7 @@ export function drawCodeCard(ctx: CanvasRenderingContext2D, code: PreparedCode |
     }
     ctx.font = `11px ${MONO}`;
     ctx.textAlign = "right";
-    ctx.fillStyle = highlighted ? COLORS.accent : "rgba(139, 152, 168, 0.6)";
+    ctx.fillStyle = highlighted ? COLORS.accent : "rgba(162, 173, 186, 0.75)";
     ctx.fillText(String(line.number), x + gutter - 10, rowY + rowHeight / 2);
     ctx.textAlign = "left";
     let cursor = x + gutter + 8;

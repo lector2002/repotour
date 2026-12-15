@@ -1,26 +1,36 @@
 import { RepoForm } from "./RepoForm";
 import { TourPreview } from "./TourPreview";
 
+const RAIL = [
+  { numeral: "01", text: "Paste a repo" },
+  { numeral: "02", text: "Nexus reads it with open models" },
+  { numeral: "03", text: "Take the tour, ask, export a video" },
+];
+
 export function Landing() {
   return (
-    <main className="relative flex min-h-dvh flex-col overflow-x-hidden px-6 py-8 sm:px-10 lg:py-10">
-      <div aria-hidden className="hero-glow pointer-events-none absolute inset-0" />
+    <main className="relative flex min-h-dvh flex-col overflow-x-hidden px-4 py-8 sm:px-6 lg:py-10">
+      <div
+        aria-hidden
+        className="dot-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0.6),transparent_75%)]"
+      />
 
-      <header className="relative flex items-center gap-2">
-        <span className="size-1.5 rounded-full bg-accent" />
-        <span className="font-mono text-sm tracking-tight text-text/90">RepoTour</span>
+      <header className="relative flex items-center">
+        <span className="font-display text-base font-semibold tracking-[-0.02em] text-text">
+          RepoTour
+        </span>
       </header>
 
-      <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center gap-10 py-10 lg:grid lg:grid-cols-[minmax(0,43fr)_minmax(0,57fr)] lg:items-center lg:gap-12 lg:py-0">
+      <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center gap-10 pt-16 pb-10 lg:grid lg:grid-cols-[minmax(0,43fr)_minmax(0,57fr)] lg:items-center lg:gap-12 lg:pt-20 lg:pb-16">
         <div className="flex flex-col">
           <h1
-            className="landing-rise max-w-[15ch] text-4xl font-semibold leading-[1.02] tracking-[-0.045em] text-text sm:text-5xl lg:text-[3.4rem]"
+            className="landing-rise max-w-[15ch] font-display text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] text-text lg:text-[64px]"
             style={{ animationDelay: "40ms" }}
           >
             Watch any codebase explain itself.
           </h1>
           <p
-            className="landing-rise mt-5 max-w-md text-sm leading-relaxed text-muted sm:text-base"
+            className="landing-rise mt-5 max-w-md text-base leading-relaxed text-muted"
             style={{ animationDelay: "110ms" }}
           >
             Paste a GitHub repo. RepoTour maps the architecture, walks the real code step by
@@ -30,9 +40,30 @@ export function Landing() {
           <div className="landing-rise mt-8" style={{ animationDelay: "180ms" }}>
             <RepoForm />
           </div>
+
+          <ol
+            className="landing-rise mt-10 max-w-xl"
+            style={{ animationDelay: "250ms" }}
+            aria-label="How RepoTour works"
+          >
+            {RAIL.map((entry) => (
+              <li key={entry.numeral} className="flex items-center gap-4 py-2">
+                <span
+                  aria-hidden
+                  className="w-8 shrink-0 border-r border-border pr-2 text-right font-mono text-sm text-tertiary"
+                >
+                  {entry.numeral}
+                </span>
+                <span className="text-sm text-muted">{entry.text}</span>
+              </li>
+            ))}
+          </ol>
         </div>
 
-        <div className="landing-rise w-full lg:max-w-[760px] lg:pl-4" style={{ animationDelay: "250ms" }}>
+        <div
+          className="landing-rise mt-12 w-full lg:mt-0 lg:max-w-[820px] lg:pl-4"
+          style={{ animationDelay: "250ms" }}
+        >
           <TourPreview />
         </div>
       </div>

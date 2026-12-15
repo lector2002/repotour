@@ -1,33 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #07090d;
-  --color-surface: #0d1117;
-  --color-raised: #131a24;
-  --color-border: #1e2733;
-  --color-text: #e6edf3;
-  --color-muted: #8b98a8;
+  --color-bg: #0a0c10;
+  --color-surface: #11151b;
+  --color-raised: #171c24;
+  --color-border: #232a35;
+  --color-overlay-border: #2e3744;
+  --color-text: #e8ecf1;
+  --color-muted: #a2adba;
+  --color-tertiary: #6b7686;
   --color-accent: #5eead4;
   --color-accent-glow: #a7f3e9;
+  --color-error: #f87171;
+  --color-warning: #fbbf24;
+  --color-success: #4ade80;
+  --color-model-2: #a78bfa;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-display: var(--font-instrument-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-glow: 0 0 0 1px rgba(94, 234, 212, 0.22), 0 0 40px rgba(94, 234, 212, 0.16);
-  --shadow-lift: 0 18px 50px rgba(0, 0, 0, 0.55);
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
 
+  --duration-fast: 120ms;
+  --duration-panel: 240ms;
+  --duration-camera: 480ms;
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.6);
 }
 
 @layer base {
-  *,
-  ::before,
-  ::after {
-    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-    transition-duration: 180ms;
-    transition-timing-function: var(--ease-calm);
-  }
-
   html {
     color-scheme: dark;
   }
@@ -49,21 +54,30 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    transition-property: color, background-color, border-color, opacity, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-calm);
+  }
 }
 
-@utility hero-glow {
-  background: radial-gradient(
-    ellipse at 50% -10%,
-    color-mix(in oklab, var(--color-accent) 10%, transparent),
-    transparent 60%
-  );
+@utility panel {
+  background-color: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+@utility dot-grid {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 @layer utilities {
-  .tour-node-glow {
-    animation: tour-pulse 2.6s ease-in-out infinite;
-  }
-
   .landing-rise {
     animation: landing-rise 360ms var(--ease-calm) both;
   }
@@ -93,23 +107,14 @@
   }
 }
 
-@keyframes tour-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 1px color-mix(in oklab, var(--color-accent) 55%, transparent),
-      0 0 0 color-mix(in oklab, var(--color-accent) 0%, transparent);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px var(--color-accent),
-      0 0 34px color-mix(in oklab, var(--color-accent) 30%, transparent);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tour-node-glow {
-    animation: none;
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    transition-duration: 0ms;
   }
   .landing-rise,
   .preview-fill {
@@ -126,12 +131,12 @@
 }
 
 .react-flow__attribution a {
-  color: var(--color-muted);
-  font-size: 9px;
-  opacity: 0.45;
+  color: var(--color-tertiary);
+  font-size: 12px;
+  opacity: 0.7;
   text-decoration: none;
 }
 
 .react-flow__attribution a:hover {
-  opacity: 0.8;
+  opacity: 1;
 }

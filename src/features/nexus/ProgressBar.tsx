@@ -19,9 +19,9 @@ export function ProgressBar({ progress, complete = false }: { progress: Analysis
           </span>
         )}
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/60">
+      <div className="h-1.5 w-full overflow-hidden rounded-lg bg-border">
         <motion.div
-          className="h-full rounded-full bg-accent"
+          className="h-full rounded-lg bg-accent"
           animate={{ width: `${Math.round(ratio * 100)}%` }}
           transition={{ duration: 0.35, ease: "easeOut" }}
         />

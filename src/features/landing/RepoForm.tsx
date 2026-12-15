@@ -5,11 +5,13 @@ import { useState, type FormEvent } from "react";
 import { parseRepoInput } from "@/lib/repoRef";
 
 const EXAMPLES = [
-  { label: "express", input: "expressjs/express" },
-  { label: "fastapi", input: "fastapi/fastapi" },
-  { label: "flask", input: "pallets/flask" },
-  { label: "RepoTour", input: "local/self" },
+  { label: "expressjs/express", input: "expressjs/express" },
+  { label: "fastapi/fastapi", input: "fastapi/fastapi" },
+  { label: "pallets/flask", input: "pallets/flask" },
+  { label: "RepoTour itself", input: "local/self" },
 ];
+
+const HINT = "Accepts a URL, github.com/owner/repo, or owner/repo.";
 
 export function RepoForm() {
   const router = useRouter();
@@ -48,35 +50,62 @@ export function RepoForm() {
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
-          className="h-12 w-full min-w-0 rounded-xl border border-border bg-surface px-4 font-mono text-sm text-text placeholder:text-muted/70 focus:border-accent focus:shadow-glow focus:outline-none sm:flex-1"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "repo-input-message" : undefined}
+          className={`h-14 w-full min-w-0 rounded-xl border bg-surface px-4 font-mono text-base text-text placeholder:text-muted focus:outline-none sm:flex-1 ${
+            error ? "border-error" : "border-border focus:border-accent"
+          }`}
         />
         <button
           type="submit"
-          className="h-12 shrink-0 rounded-xl border border-accent/40 bg-accent px-6 text-sm font-medium text-bg hover:bg-accent-glow focus-visible:outline-none"
+          className="h-14 shrink-0 rounded-xl bg-accent px-6 text-base font-medium text-bg hover:bg-accent-glow focus-visible:outline-none"
         >
           Start tour
         </button>
       </form>
 
-      <div className="mt-4 flex flex-wrap justify-start gap-2">
+      <p
+        id="repo-input-message"
+        aria-live="polite"
+        className={`mt-3 min-h-5 text-left text-sm ${
+          error ? "flex items-center gap-1.5 text-error" : "text-muted"
+        }`}
+      >
+        {error ? (
+          <>
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              className="size-4 shrink-0"
+            >
+              <circle cx="8" cy="8" r="6.2" />
+              <path d="M8 5.2v3.4M8 11v.2" />
+            </svg>
+            {error}
+          </>
+        ) : (
+          HINT
+        )}
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center justify-start gap-2">
         {EXAMPLES.map((example) => (
           <button
             key={example.label}
             type="button"
             onClick={() => go(example.input)}
-            className="rounded-full border border-border bg-raised/60 px-3 py-1.5 font-mono text-xs text-muted hover:border-accent/40 hover:text-accent"
+            className="flex min-h-11 items-center rounded-full bg-raised px-4 text-xs text-muted shadow-[inset_0_0_0_1px_var(--color-border)] hover:text-accent sm:min-h-9 sm:px-3"
           >
             {example.label}
           </button>
         ))}
       </div>
 
-      <p
-        aria-live="polite"
-        className={`mt-3 min-h-5 text-left text-xs ${error ? "text-accent" : "text-muted"}`}
-      >
-        {error ?? "Accepts a URL, github.com/owner/repo, or owner/repo."}
-      </p>
+      <p className="mt-2 text-sm text-tertiary">Ready-made tours open instantly.</p>
     </div>
   );
 }

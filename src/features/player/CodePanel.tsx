@@ -40,13 +40,13 @@ function LineRow({
       className={`flex min-w-full w-max ${highlighted ? "bg-accent/10" : ""} ${dimmed ? "opacity-60" : ""}`}
     >
       <span
-        className={`sticky left-0 z-10 w-12 shrink-0 select-none border-r border-border/50 bg-surface px-2 text-right font-mono text-[11px] leading-6 ${
-          highlighted ? "text-accent shadow-[inset_2px_0_0_0_var(--color-accent)]" : "text-muted/70"
+        className={`sticky left-0 z-10 w-12 shrink-0 select-none bg-surface px-2 text-right font-mono text-xs leading-6 ${
+          highlighted ? "text-accent shadow-[inset_2px_0_0_0_var(--color-accent)]" : "text-tertiary"
         }`}
       >
         {index + 1}
       </span>
-      <span className="whitespace-pre px-4 font-mono text-[12.5px] leading-6">
+      <span className="whitespace-pre px-4 font-mono text-[13px] leading-6">
         {tokens.length === 0 ? " " : tokens.map((token, i) => (
           <span key={i} style={tokenStyle(token)}>
             {token.content}
@@ -105,14 +105,14 @@ export function CodePanel({ path, code, lines }: Props) {
   return (
     <section
       data-tour-code-panel
-      className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface"
+      className="panel flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl"
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-border/70 px-4 py-2.5">
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-text" title={path}>
+      <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
+        <span className="min-w-0 flex-1 truncate font-mono text-sm text-text" title={path}>
           {path}
         </span>
         {chip ? (
-          <span className="shrink-0 rounded-full border border-accent/40 bg-raised px-2 py-0.5 font-mono text-[10px] text-accent">
+          <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 font-mono text-xs text-accent">
             {chip}
           </span>
         ) : null}

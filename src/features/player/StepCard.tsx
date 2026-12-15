@@ -118,7 +118,7 @@ export function StepCard({
   const spoken = activeIndex === -1 ? sentences.length : activeIndex;
 
   return (
-    <section className="relative flex min-w-0 shrink-0 flex-col rounded-2xl border border-border bg-surface lg:max-h-[45%] lg:min-h-0">
+    <section className="panel relative flex min-w-0 shrink-0 flex-col rounded-xl lg:max-h-[45%] lg:min-h-0">
       <div
         ref={scrollRef}
         data-narration
@@ -126,12 +126,12 @@ export function StepCard({
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="max-w-full truncate rounded-full border border-accent/40 bg-raised px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-accent">
+          <span className="max-w-full truncate rounded-full bg-raised px-2.5 py-0.5 font-mono text-xs text-accent">
             {moduleName}
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-wide text-muted">{DEPTH_LABEL[depth]}</span>
+          <span className="font-mono text-xs text-muted">{DEPTH_LABEL[depth]}</span>
         </div>
-        <h2 className="text-lg font-semibold tracking-tight text-text sm:text-xl">{title}</h2>
+        <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-text">{title}</h2>
         <AnimatePresence mode="wait">
           <motion.p
             ref={paraRef}
@@ -140,7 +140,7 @@ export function StepCard({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduced ? 0 : 0.3, ease: "easeOut" }}
-            className={`text-sm leading-relaxed text-muted ${expanded ? "" : "max-h-[8.125em] overflow-hidden lg:max-h-none"}`}
+            className={`text-base leading-relaxed text-muted ${expanded ? "" : "max-h-[8.125em] overflow-hidden lg:max-h-none"}`}
           >
             {reveal
               ? sentenceSegments.map((segments, index) => (

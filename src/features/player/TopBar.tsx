@@ -28,7 +28,7 @@ function Action({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-raised text-muted hover:border-accent/40 hover:text-accent sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-muted hover:text-accent sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
     >
       <span aria-hidden className="flex items-center justify-center sm:hidden">
         {children}
@@ -52,8 +52,8 @@ export function TopBar({ owner, repo, sha, onOpenNexus, onMakeVideo }: Props) {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface/70 px-3 backdrop-blur sm:px-4">
-      <Link href="/" className="shrink-0 text-sm font-semibold tracking-tight text-text hover:text-accent">
+    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-3 sm:px-4">
+      <Link href="/" className="shrink-0 font-display text-base font-semibold tracking-[-0.02em] text-text hover:text-accent">
         RepoTour
       </Link>
       <div className="flex min-w-0 items-baseline gap-2 font-mono text-xs">

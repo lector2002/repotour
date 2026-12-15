@@ -7,7 +7,7 @@ const THEME = "github-dark-default";
 
 const theme = {
   ...githubDarkDefault,
-  colors: { ...(githubDarkDefault.colors ?? {}), "editor.background": "#0d1117" },
+  colors: { ...(githubDarkDefault.colors ?? {}), "editor.background": "#11151b" },
 };
 
 type Loader = () => Promise<LanguageRegistration[]>;

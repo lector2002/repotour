@@ -4,12 +4,12 @@ export const MAP_VIEW = { x: 32, y: 72, width: 672, height: 496 };
 export const CODE_VIEW = { x: 720, y: 72, width: 528, height: 496 };
 
 export const COLORS = {
-  bg: "#07090d",
-  surface: "#0d1117",
-  raised: "#131a24",
-  border: "#1e2733",
-  text: "#e6edf3",
-  muted: "#8b98a8",
+  bg: "#0a0c10",
+  surface: "#11151b",
+  raised: "#171c24",
+  border: "#232a35",
+  text: "#e8ecf1",
+  muted: "#a2adba",
   accent: "#5eead4",
 };
 

@@ -41,7 +41,7 @@ export function AnalysisView({
         <Link href="/" className="w-fit font-mono text-xs text-muted hover:text-accent">
           ← RepoTour
         </Link>
-        <h1 className="break-all font-mono text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+        <h1 className="break-all font-display text-2xl font-semibold tracking-[-0.02em] text-text sm:text-3xl">
           {owner}/{repo}
         </h1>
         <p className="text-sm text-muted">

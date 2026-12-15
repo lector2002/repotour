@@ -133,19 +133,19 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 16, opacity: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 flex w-full max-w-3xl flex-col gap-4 rounded-2xl border border-border bg-bg p-5 shadow-lift"
+            className="relative z-10 flex w-full max-w-3xl flex-col gap-4 rounded-2xl bg-raised p-5 shadow-overlay ring-1 ring-overlay-border"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold tracking-tight text-text">Make video</h2>
-                <p className="mt-1 text-xs text-muted">
+                <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-text">Make video</h2>
+                <p className="mt-1 text-sm text-muted">
                   A {seconds(estimateMs)} s tour of {owner}/{repo}, rendered right here in your browser.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={close}
-                className="rounded-full border border-border bg-raised px-2.5 py-0.5 text-xs text-muted hover:text-text"
+                className="rounded-lg bg-surface px-2.5 py-1 text-xs text-muted hover:text-text"
               >
                 Close
               </button>
@@ -158,7 +158,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
                   type="button"
                   onClick={render}
                   disabled={busy}
-                  className="rounded-full border border-accent/50 bg-accent px-4 py-1.5 text-xs font-semibold text-bg shadow-glow hover:bg-accent-glow disabled:opacity-50"
+                  className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-glow disabled:opacity-50"
                 >
                   {phase === "preparing" ? "Preparing…" : "Render"}
                 </button>
@@ -170,12 +170,12 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
                 ref={canvasRef}
                 width={1280}
                 height={720}
-                className={busy ? "aspect-video w-full rounded-xl border border-border bg-surface" : "hidden"}
+                className={busy ? "aspect-video w-full rounded-xl bg-surface ring-1 ring-border" : "hidden"}
               />
               {busy ? (
                 <div className="flex flex-col gap-2">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(percent * 100)}%` }} />
+                  <div className="h-1.5 w-full overflow-hidden rounded-lg bg-surface">
+                    <div className="h-full rounded-lg bg-accent" style={{ width: `${Math.round(percent * 100)}%` }} />
                   </div>
                   <div className="flex items-center justify-between gap-3 text-xs text-muted">
                     <span>
@@ -183,7 +183,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
                         ? "Preparing the frames…"
                         : `Rendering ${seconds(progress.elapsedMs)} s / ${seconds(progress.totalMs)} s, keep this tab visible`}
                     </span>
-                    <button type="button" onClick={cancel} className="rounded-full border border-border bg-raised px-3 py-1 text-text hover:text-accent">
+                    <button type="button" onClick={cancel} className="rounded-lg bg-surface px-3 py-1 text-text hover:text-accent">
                       Cancel
                     </button>
                   </div>
@@ -193,16 +193,16 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
 
             {phase === "done" && result ? (
               <div className="flex flex-col gap-3">
-                <video src={result.url} controls playsInline className="aspect-video w-full rounded-xl border border-border bg-surface" />
+                <video src={result.url} controls playsInline className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border" />
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="font-mono text-[11px] text-muted">
+                  <p className="font-mono text-xs text-muted">
                     {result.extension.toUpperCase()} · {Math.round(estimateMs / 1000)} s
                   </p>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={reset}
-                      className="rounded-full border border-border bg-raised px-3 py-1.5 text-xs text-muted hover:text-text"
+                      className="rounded-lg bg-surface px-3 py-1.5 text-xs text-muted hover:text-text"
                     >
                       Render again
                     </button>
@@ -210,7 +210,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
                       href={result.url}
                       download={filename}
                       data-video-download
-                      className="rounded-full border border-accent/50 bg-accent px-4 py-1.5 text-xs font-semibold text-bg shadow-glow hover:bg-accent-glow"
+                      className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-glow"
                     >
                       Download
                     </a>
@@ -219,7 +219,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
               </div>
             ) : null}
 
-            {phase === "error" ? <p className="text-xs text-red-400">{error}</p> : null}
+            {phase === "error" ? <p className="text-sm text-error">{error}</p> : null}
           </motion.div>
         </motion.div>
       ) : null}

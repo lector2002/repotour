@@ -164,7 +164,7 @@ export function Player({
       >
         <div
           data-tour-map
-          className="h-[30svh] min-h-[190px] shrink-0 overflow-hidden rounded-2xl border border-border bg-surface lg:h-full lg:min-h-0"
+          className="h-[30svh] min-h-[190px] shrink-0 overflow-hidden rounded-xl bg-surface lg:h-full lg:min-h-0"
         >
           <TourMap spec={spec} stepIndex={stepIndex} glowModuleId={glowModuleId} onOpenFile={openFile} />
         </div>

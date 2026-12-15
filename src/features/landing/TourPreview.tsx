@@ -30,7 +30,7 @@ function CodeLine({ text, number, lit }: { text: string; number: number; lit: bo
         lit ? "border-accent bg-accent/10 text-text" : "border-transparent text-muted/80"
       }`}
     >
-      <span className={`w-5 shrink-0 text-right sm:w-7 ${lit ? "text-accent/80" : "text-muted/40"}`}>
+      <span className={`w-5 shrink-0 text-right sm:w-7 ${lit ? "text-accent/80" : "text-tertiary"}`}>
         {number}
       </span>
       <span className="whitespace-pre">{text || " "}</span>
@@ -75,10 +75,10 @@ function MiniMap({ step, reduced }: { step: PreviewStep; reduced: boolean }) {
         return (
           <div
             key={module.id}
-            className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border px-0.5 font-mono text-[10px] leading-none sm:text-[11px] ${
+            className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg border px-0.5 font-mono text-xs leading-none ${
               active
-                ? "border-accent bg-accent/15 text-accent shadow-[0_0_14px_rgba(94,234,212,0.35)]"
-                : "border-muted/30 bg-muted/5 text-muted/80"
+                ? "border-accent bg-accent/15 text-accent"
+                : "border-border bg-surface text-muted"
             }`}
             style={{
               left: pct(module.x, MAP_WIDTH),
@@ -137,7 +137,7 @@ export function TourPreview() {
   return (
     <div
       aria-hidden
-      className="w-full rounded-2xl border border-border/80 bg-surface/80 p-3 shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85),0_0_70px_-16px_rgba(94,234,212,0.28)] backdrop-blur sm:p-4"
+      className="panel w-full rounded-2xl p-3 shadow-overlay sm:p-4"
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -146,28 +146,28 @@ export function TourPreview() {
             <span className="size-1.5 rounded-full bg-border" />
             <span className="size-1.5 rounded-full bg-accent/70" />
           </span>
-          <span className="truncate text-xs font-medium text-text/90 sm:text-sm">
+          <span className="truncate text-sm font-medium text-text">
             RepoTour explains RepoTour
           </span>
         </div>
-        <span className="shrink-0 font-mono text-[11px] text-muted/70">
+        <span className="shrink-0 font-mono text-xs text-tertiary">
           {String(index + 1).padStart(2, "0")} / {String(PREVIEW_STEPS.length).padStart(2, "0")}
         </span>
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="flex items-center justify-center rounded-lg border border-border/70 bg-bg/40 p-2">
+        <div className="flex items-center justify-center rounded-xl bg-bg/40 p-2 shadow-[inset_0_0_0_1px_var(--color-border)]">
           <div className="w-full max-w-[250px] xl:max-w-none">
             <MiniMap step={step} reduced={reduced} />
           </div>
         </div>
 
-        <div className="min-w-0 rounded-lg border border-border/70 bg-bg/60 p-2">
-          <div className="mb-2 flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">
-            <span className="truncate font-mono text-[10px] text-muted/80">{step.file}</span>
-            <span className="shrink-0 font-mono text-[10px] text-accent/80">{step.title}</span>
+        <div className="min-w-0 rounded-xl bg-bg/60 p-2 shadow-[inset_0_0_0_1px_var(--color-border)]">
+          <div className="mb-2 flex items-center justify-between gap-2 border-b border-border pb-1.5">
+            <span className="truncate font-mono text-xs text-muted">{step.file}</span>
+            <span className="shrink-0 font-mono text-xs text-accent/80">{step.title}</span>
           </div>
-          <div className="overflow-hidden font-mono text-[10px] leading-[1.55] sm:text-xs sm:leading-[1.6]">
+          <div className="overflow-hidden font-mono text-xs leading-[1.55]">
             {step.lines.map((text, lineIndex) => (
               <CodeLine
                 key={lineIndex}
@@ -180,9 +180,9 @@ export function TourPreview() {
         </div>
       </div>
 
-      <div className="mt-3 min-h-10 border-t border-border/60 pt-2">
-        <p className="text-xs leading-snug text-muted sm:text-sm">
-          <span className="text-text/85">{shown}</span>
+      <div className="mt-3 min-h-10 border-t border-border pt-2">
+        <p className="text-sm leading-snug text-muted">
+          <span className="text-text">{shown}</span>
           {!reduced && typed < step.caption.length ? (
             <span className="ml-px inline-block h-3 w-1 translate-y-px bg-accent/80" />
           ) : null}
@@ -191,7 +191,7 @@ export function TourPreview() {
 
       <div className="mt-2 flex gap-1">
         {PREVIEW_STEPS.map((entry, entryIndex) => (
-          <div key={entry.id} className="h-1 flex-1 overflow-hidden rounded-full bg-border/80">
+          <div key={entry.id} className="h-1 flex-1 overflow-hidden rounded-lg bg-border">
             {entryIndex < index ? (
               <div className="h-full w-full bg-accent/70" />
             ) : entryIndex === index && !reduced ? (
