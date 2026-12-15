@@ -25,6 +25,7 @@ type Props = {
   stepIndex: number;
   glowModuleId?: string | null;
   dockInset?: number;
+  variant?: "player" | "overlay";
   onOpenFile: (path: string) => void;
 };
 
@@ -39,10 +40,11 @@ function useViewportWidth(): number {
   return width;
 }
 
-function TourFlow({ spec, stepIndex, glowModuleId, dockInset = 0, onOpenFile }: Props) {
+function TourFlow({ spec, stepIndex, glowModuleId, dockInset = 0, variant = "player", onOpenFile }: Props) {
   const viewportWidth = useViewportWidth();
-  const narrow = viewportWidth > 0 && viewportWidth < NARROW_WIDTH;
-  const containerRef = useMapCamera(stepIndex, spec, glowModuleId);
+  const overlay = variant === "overlay";
+  const narrow = !overlay && viewportWidth > 0 && viewportWidth < NARROW_WIDTH;
+  const containerRef = useMapCamera(stepIndex, spec, glowModuleId, overlay);
   const reduced = useReducedMotion();
   const [openId, setOpenId] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<PopoverAnchor | null>(null);

@@ -8,7 +8,8 @@ import type { Depth } from "@/features/player/types";
 import { MAP_VIEW } from "./canvasDraw";
 import { prepareTour, type PreparedTour } from "./prepare";
 import { createCanvas, recordVideo } from "./recordVideo";
-import { buildTimeline } from "./timeline";
+import { renderFrame } from "./renderFrame";
+import { INTRO_MS, buildTimeline } from "./timeline";
 
 type Props = {
   open: boolean;
@@ -16,6 +17,8 @@ type Props = {
   repo: string;
   spec: TourSpec;
   code: Record<string, string>;
+  depth: Depth;
+  onDepth: (depth: Depth) => void;
   onClose: () => void;
 };
 
@@ -23,16 +26,39 @@ type Phase = "setup" | "preparing" | "recording" | "done" | "error";
 type Progress = { elapsedMs: number; totalMs: number };
 type Result = { url: string; mime: string; extension: "mp4" | "webm" };
 
+const DEPTH_WORD: Record<Depth, string> = { beginner: "Beginner", developer: "Developer", expert: "Expert" };
+
 function seconds(ms: number): number {
   return Math.round(ms / 1000);
 }
 
-export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
-  const [depth, setDepth] = useState<Depth>("developer");
+function posterFor(prepared: PreparedTour): string | null {
+  try {
+    const canvas = createCanvas();
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    renderFrame(ctx, prepared, INTRO_MS + 1200);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="h-4 w-4">
+      <path d="m4 4 8 8M12 4l-8 8" />
+    </svg>
+  );
+}
+
+export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>("setup");
   const [progress, setProgress] = useState<Progress>({ elapsedMs: 0, totalMs: 0 });
   const [result, setResult] = useState<Result | null>(null);
+  const [poster, setPoster] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [depthOpen, setDepthOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const urlRef = useRef<string | null>(null);
@@ -53,8 +79,10 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
     abortRef.current = null;
     releaseUrl();
     setResult(null);
+    setPoster(null);
     setError(null);
     setProgress({ elapsedMs: 0, totalMs: 0 });
+    setDepthOpen(false);
     setPhase("setup");
   }, [releaseUrl]);
 
@@ -72,6 +100,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
         height: MAP_VIEW.height,
       });
       if (controller.signal.aborted) return;
+      setPoster(posterFor(prepared));
       setProgress({ elapsedMs: 0, totalMs: prepared.timeline.totalMs });
       setPhase("recording");
       const output = await recordVideo(prepared, {
@@ -122,43 +151,58 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
         >
           <button type="button" aria-label="Close video dialog" onClick={close} className="absolute inset-0 bg-bg/80 backdrop-blur-sm" />
           <motion.div
             role="dialog"
             aria-label="Make video"
             data-video-phase={phase}
-            initial={{ y: 16, opacity: 0 }}
+            initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 16, opacity: 0 }}
+            exit={{ y: 24, opacity: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 flex w-full max-w-3xl flex-col gap-4 rounded-2xl bg-raised p-5 shadow-overlay ring-1 ring-overlay-border"
+            className="relative z-10 flex w-full max-w-3xl flex-col gap-4 rounded-t-2xl bg-raised p-4 shadow-overlay ring-1 ring-overlay-border sm:rounded-2xl sm:p-5"
           >
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-text">Make video</h2>
-                <p className="mt-1 text-sm text-muted">
-                  A {seconds(estimateMs)} s tour of {owner}/{repo}, rendered right here in your browser.
+              <div className="min-w-0">
+                <h2 className="font-display text-xl font-semibold leading-tight tracking-[-0.02em] text-text">Make video</h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  Renders in this tab with the player&apos;s narration. About 90 s; keep the tab visible.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={close}
-                className="rounded-lg bg-surface px-2.5 py-1 text-xs text-muted hover:text-text"
+                aria-label="Close"
+                title="Close"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-text sm:h-9 sm:w-9"
               >
-                Close
+                <CloseIcon />
               </button>
             </div>
 
             {phase === "setup" || phase === "preparing" || phase === "error" ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <DepthControl depth={depth} onChange={setDepth} />
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 text-sm text-muted">
+                  <span>
+                    Depth: <span className="text-text">{DEPTH_WORD[depth]}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDepthOpen((value) => !value)}
+                    aria-expanded={depthOpen}
+                    className="flex min-h-6 items-center text-sm font-medium text-accent hover:text-accent-glow"
+                  >
+                    Change
+                  </button>
+                </div>
+                {depthOpen ? <DepthControl depth={depth} onChange={onDepth} /> : null}
                 <button
                   type="button"
                   onClick={render}
                   disabled={busy}
-                  className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-glow disabled:opacity-50"
+                  className="flex h-11 w-fit items-center rounded-lg bg-accent px-5 text-sm font-semibold text-bg hover:bg-accent-glow disabled:opacity-50"
                 >
                   {phase === "preparing" ? "Preparing…" : "Render"}
                 </button>
@@ -174,16 +218,16 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
               />
               {busy ? (
                 <div className="flex flex-col gap-2">
-                  <div className="h-1.5 w-full overflow-hidden rounded-lg bg-surface">
-                    <div className="h-full rounded-lg bg-accent" style={{ width: `${Math.round(percent * 100)}%` }} />
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-surface">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(percent * 100)}%` }} />
                   </div>
-                  <div className="flex items-center justify-between gap-3 text-xs text-muted">
-                    <span>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-sm tabular-nums text-muted">
                       {phase === "preparing"
                         ? "Preparing the frames…"
-                        : `Rendering ${seconds(progress.elapsedMs)} s / ${seconds(progress.totalMs)} s, keep this tab visible`}
+                        : `${seconds(progress.elapsedMs)} s / ${seconds(progress.totalMs)} s`}
                     </span>
-                    <button type="button" onClick={cancel} className="rounded-lg bg-surface px-3 py-1 text-text hover:text-accent">
+                    <button type="button" onClick={cancel} className="flex min-h-6 items-center text-sm font-medium text-muted hover:text-text">
                       Cancel
                     </button>
                   </div>
@@ -193,16 +237,22 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
 
             {phase === "done" && result ? (
               <div className="flex flex-col gap-3">
-                <video src={result.url} controls playsInline className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border" />
+                <video
+                  src={result.url}
+                  poster={poster ?? undefined}
+                  controls
+                  playsInline
+                  className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border"
+                />
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="font-mono text-xs text-muted">
+                  <p className="font-mono text-sm tabular-nums text-muted">
                     {result.extension.toUpperCase()} · {Math.round(estimateMs / 1000)} s
                   </p>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={reset}
-                      className="rounded-lg bg-surface px-3 py-1.5 text-xs text-muted hover:text-text"
+                      className="flex min-h-9 items-center rounded-lg px-3 text-sm text-muted hover:text-text"
                     >
                       Render again
                     </button>
@@ -210,7 +260,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
                       href={result.url}
                       download={filename}
                       data-video-download
-                      className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-glow"
+                      className="flex h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-bg hover:bg-accent-glow"
                     >
                       Download
                     </a>

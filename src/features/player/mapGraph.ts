@@ -67,7 +67,7 @@ export function buildEdges(spec: TourSpec, stepIndex: number, reduced: boolean):
       animated: active && !reduced,
       style: active
         ? { stroke: "var(--color-accent)", strokeWidth: 1.5, strokeDasharray: "6 5", opacity: 0.8 }
-        : { stroke: "var(--color-border)", strokeWidth: 1, opacity: 1 },
+        : { stroke: "var(--color-muted)", strokeWidth: 1, opacity: 0.35 },
     });
   }
   return edges;

@@ -26,6 +26,13 @@ describe("currentStage", () => {
   it("marks every stage done when the run completes", () => {
     expect(currentStage([], null, true)).toBe(3);
   });
+
+  it("walks the stages of a replayed run as its events arrive", () => {
+    const replay = { message: "Replaying recorded run", done: 2, total: 176 };
+    expect(currentStage([event("ingest")], replay, false)).toBe(0);
+    expect(currentStage([event("ingest"), event("file"), event("architecture")], replay, false)).toBe(1);
+    expect(currentStage([event("architecture"), event("tour"), event("depth")], replay, false)).toBe(2);
+  });
 });
 
 describe("stageCounts", () => {
@@ -35,8 +42,23 @@ describe("stageCounts", () => {
     expect(stageCounts(0, null, [])).toBeNull();
   });
 
-  it("never counts a recorded replay as file progress", () => {
-    expect(stageCounts(0, { message: "Replaying recorded run", done: 5, total: 176 }, [])).toBeNull();
+  it("counts a recorded replay as calls from the replay progress", () => {
+    const progress = { message: "Replaying recorded run", done: 5, total: 176 };
+    expect(stageCounts(0, progress, [])).toEqual({ done: 5, total: 176, unit: "calls" });
+    expect(stageCounts(1, progress, [event("architecture")])).toEqual({ done: 5, total: 176, unit: "calls" });
+    expect(stageCounts(2, progress, [event("architecture"), event("tour")])).toEqual({
+      done: 5,
+      total: 176,
+      unit: "calls",
+    });
+  });
+
+  it("moves the replay bar from start to finish as the counter grows", () => {
+    const early = stageCounts(0, { message: "Replaying recorded run", done: 1, total: 176 }, []);
+    const late = stageCounts(2, { message: "Replaying recorded run", done: 170, total: 176 }, [event("tour")]);
+    expect(early?.done).toBe(1);
+    expect(late?.done).toBe(170);
+    expect((early?.done ?? 0) < (late?.done ?? 0)).toBe(true);
   });
 
   it("counts finished depth calls once the first one lands", () => {

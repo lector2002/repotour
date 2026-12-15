@@ -166,13 +166,13 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
 
   return (
     <div data-ask-box className="shrink-0">
-      <section className="panel shrink-0 overflow-hidden rounded-xl">
+      <section className={`panel shrink-0 overflow-hidden rounded-xl max-lg:border max-lg:border-overlay-border max-lg:shadow-overlay ${open ? "max-lg:hidden" : ""}`}>
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="ask-sheet"
-          className="flex h-11 w-full items-center gap-2 px-4 text-left text-sm font-medium text-muted hover:text-accent"
+          className="flex h-11 w-full items-center gap-2 px-3 text-left text-sm font-medium text-muted hover:text-accent lg:px-4"
         >
           <MessageIcon />
           <span className="flex-1">Ask about this step</span>

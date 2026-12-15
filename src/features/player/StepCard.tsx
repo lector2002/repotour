@@ -177,7 +177,7 @@ export function StepCard({
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="-mt-1 self-start text-xs font-medium text-accent hover:text-accent-glow lg:hidden"
+            className="-mx-1 flex min-h-11 items-center self-start px-1 text-sm font-medium text-accent hover:text-accent-glow lg:hidden"
           >
             {expanded ? "Less" : "More"}
           </button>

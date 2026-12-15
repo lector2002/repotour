@@ -55,7 +55,11 @@ export function StageRail({
                     />
                   </span>
                   <span className="shrink-0 font-mono text-sm tabular-nums whitespace-nowrap text-muted">
-                    {counts ? `${counts.done} / ${counts.total}` : "Starting…"}
+                    {counts
+                      ? counts.unit === "calls"
+                        ? `${counts.done} / ${counts.total} calls`
+                        : `${counts.done} / ${counts.total}`
+                      : "Starting…"}
                   </span>
                 </span>
               ) : null}

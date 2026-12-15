@@ -4,11 +4,13 @@ import type { Module, ModuleEdge } from "@/contracts";
 export const NODE_WIDTH = 200;
 export const NODE_HEIGHT = 64;
 
-const COLUMN_GAP = 40;
-const ROW_GAP = 16;
-const MAX_ROWS = 7;
-const MAX_COLUMNS = 4;
-const REFERENCE_VIEWPORT: Viewport = { width: 807, height: 692 };
+const RANK_GAP = 36;
+const NODE_GAP = 16;
+const MAX_RANKS = 3;
+const MIN_FIT_ZOOM = 0.93;
+const REFERENCE_FRAME = { width: 807, height: 732 };
+const FIT_PADDING = 0.08;
+const FIT_INSETS = { right: 40, bottom: 40 };
 
 export type NodeBox = { id: string; x: number; y: number; width: number; height: number };
 export type Viewport = { width: number; height: number };
@@ -103,17 +105,19 @@ export function visibleNeighborhood(
   return chosen.map((box) => box.id);
 }
 
-function rankOrder(modules: Module[], edges: ModuleEdge[]): string[] {
+function rankColumns(modules: Module[], edges: ModuleEdge[]): string[][] {
   const graph = new graphlib.Graph();
-  graph.setGraph({ rankdir: "LR", nodesep: 42, ranksep: 96, marginx: 0, marginy: 0 });
+  graph.setGraph({ rankdir: "LR", nodesep: 24, ranksep: 160, marginx: 0, marginy: 0 });
   graph.setDefaultEdgeLabel(() => ({}));
 
   for (const module of modules) {
     graph.setNode(module.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
   }
 
+  const imports = edges.filter((edge) => edge.kind === "import");
+  const routing = imports.length > 0 ? imports : edges;
   const seen = new Set<string>();
-  for (const edge of edges) {
+  for (const edge of routing) {
     if (edge.from === edge.to) continue;
     const key = `${edge.from}->${edge.to}`;
     if (seen.has(key)) continue;
@@ -123,48 +127,34 @@ function rankOrder(modules: Module[], edges: ModuleEdge[]): string[] {
 
   layout(graph);
 
-  const placed: { id: string; x: number; y: number }[] = [];
-  for (const module of modules) {
-    const node = graph.node(module.id) as { x?: number; y?: number } | undefined;
-    if (!node || node.x === undefined || node.y === undefined) continue;
-    placed.push({ id: module.id, x: node.x, y: node.y });
+  const placed = modules
+    .map((module) => {
+      const node = graph.node(module.id) as { x?: number; y?: number } | undefined;
+      return { id: module.id, x: node?.x ?? 0, y: node?.y ?? 0 };
+    })
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+
+  const rankValues = [...new Set(placed.map((entry) => Math.round(entry.x)))].sort((a, b) => a - b);
+  const columns = new Map<number, string[]>();
+  for (const entry of placed) {
+    const rank = rankValues.indexOf(Math.round(entry.x));
+    const column = columns.get(rank) ?? [];
+    column.push(entry.id);
+    columns.set(rank, column);
   }
-  placed.sort((a, b) => a.x - b.x || a.y - b.y);
-  const ordered = placed.map((entry) => entry.id);
-  for (const module of modules) {
-    if (!ordered.includes(module.id)) ordered.push(module.id);
-  }
-  return ordered;
+  return [...columns.entries()].sort((a, b) => a[0] - b[0]).map(([, column]) => column);
 }
 
-function columnCount(count: number): number {
-  if (count <= 3) return 1;
-  return Math.min(MAX_COLUMNS, Math.max(2, Math.ceil(count / MAX_ROWS)));
-}
-
-function splitEven(ids: string[], columns: number): string[][] {
-  const base = Math.floor(ids.length / columns);
-  const extra = ids.length % columns;
-  const chunks: string[][] = [];
-  let cursor = 0;
-  for (let column = 0; column < columns; column += 1) {
-    const size = base + (column < extra ? 1 : 0);
-    chunks.push(ids.slice(cursor, cursor + size));
-    cursor += size;
-  }
-  return chunks;
-}
-
-function boxesOf(chunks: string[][]): NodeBox[] {
-  const tallest = Math.max(...chunks.map((chunk) => chunk.length), 1);
+function columnsToBoxes(columns: string[][]): NodeBox[] {
+  const tallest = Math.max(...columns.map((column) => column.length), 1);
   const boxes: NodeBox[] = [];
-  chunks.forEach((chunk, column) => {
-    const offset = (tallest - chunk.length) / 2;
-    chunk.forEach((id, row) => {
+  columns.forEach((column, index) => {
+    const offset = ((tallest - column.length) * (NODE_HEIGHT + NODE_GAP)) / 2;
+    column.forEach((id, row) => {
       boxes.push({
         id,
-        x: column * (NODE_WIDTH + COLUMN_GAP),
-        y: (offset + row) * (NODE_HEIGHT + ROW_GAP),
+        x: index * (NODE_WIDTH + RANK_GAP),
+        y: offset + row * (NODE_HEIGHT + NODE_GAP),
         width: NODE_WIDTH,
         height: NODE_HEIGHT,
       });
@@ -173,36 +163,50 @@ function boxesOf(chunks: string[][]): NodeBox[] {
   return boxes;
 }
 
-function scoreChunks(chunks: string[][], viewport: Viewport): number {
-  const boxes = boxesOf(chunks);
-  const zoom = zoomFor(boxes, viewport, 0.08);
-  const widest = Math.max(...chunks.map((chunk) => chunk.length), 1);
-  const balance = widest === 0 ? 1 : Math.min(...chunks.map((chunk) => chunk.length)) / widest;
-  return Math.min(1, zoom) + balance * 0.02;
-}
-
-function bestChunks(ordered: string[], viewport: Viewport): string[][] {
-  let best = splitEven(ordered, columnCount(ordered.length));
-  let bestScore = scoreChunks(best, viewport);
-  for (let columns = 1; columns <= MAX_COLUMNS; columns += 1) {
-    const chunks = splitEven(ordered, columns);
-    const score = scoreChunks(chunks, viewport);
-    if (score > bestScore + 0.01) {
-      best = chunks;
-      bestScore = score;
+function splitBalanced(columns: string[][], groups: number): string[][] {
+  const total = columns.reduce((sum, column) => sum + column.length, 0);
+  const result: string[][] = [];
+  let cursor = 0;
+  let used = 0;
+  for (let index = 0; index < groups; index += 1) {
+    const target = (total * (index + 1)) / groups;
+    const bucket: string[] = [];
+    while (cursor < columns.length - (groups - index - 1)) {
+      const size = columns[cursor]?.length ?? 0;
+      if (bucket.length > 0 && used + size > target + 0.5) break;
+      bucket.push(...(columns[cursor] ?? []));
+      used += size;
+      cursor += 1;
     }
+    result.push(bucket);
   }
-  return best;
+  return result.filter((bucket) => bucket.length > 0);
 }
 
-export function layoutModules(
-  modules: Module[],
-  edges: ModuleEdge[],
-  viewport: Viewport = REFERENCE_VIEWPORT,
-): Map<string, { x: number; y: number }> {
-  const ordered = rankOrder(modules, edges);
+function referenceZoom(columns: string[][]): number {
+  const next = fitViewport(columnsToBoxes(columns), REFERENCE_FRAME, FIT_PADDING, 1, FIT_INSETS);
+  return next ? next.zoom : 0;
+}
+
+function bestColumns(columns: string[][]): string[][] {
+  const maxGroups = Math.min(MAX_RANKS, columns.length);
+  let widest = columns;
+  let widestZoom = -1;
+  for (let groups = maxGroups; groups >= 1; groups -= 1) {
+    const candidate = splitBalanced(columns, groups);
+    const zoom = referenceZoom(candidate);
+    if (zoom > widestZoom) {
+      widest = candidate;
+      widestZoom = zoom;
+    }
+    if (zoom >= MIN_FIT_ZOOM) return candidate;
+  }
+  return widest;
+}
+
+export function layoutModules(modules: Module[], edges: ModuleEdge[]): Map<string, { x: number; y: number }> {
   const positions = new Map<string, { x: number; y: number }>();
-  for (const box of boxesOf(bestChunks(ordered, viewport))) {
+  for (const box of columnsToBoxes(bestColumns(rankColumns(modules, edges)))) {
     positions.set(box.id, { x: box.x, y: box.y });
   }
   return positions;

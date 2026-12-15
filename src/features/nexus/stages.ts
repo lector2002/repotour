@@ -16,6 +16,8 @@ const STAGE_OF_EVENT: Record<NexusStage, number> = {
 const REPLAY_MESSAGE = "Replaying recorded run";
 const NARRATION_MESSAGE = "Writing narration at two depths";
 
+export type StageCount = { done: number; total: number; unit?: "calls" };
+
 export function currentStage(
   events: NexusEvent[],
   progress: AnalysisProgress | null,
@@ -32,8 +34,11 @@ export function stageCounts(
   stage: number,
   progress: AnalysisProgress | null,
   events: NexusEvent[],
-): { done: number; total: number } | null {
-  if (stage === 0 && progress && progress.total > 0 && progress.message !== REPLAY_MESSAGE) {
+): StageCount | null {
+  if (progress?.message === REPLAY_MESSAGE && progress.total > 0) {
+    return { done: Math.min(progress.done, progress.total), total: progress.total, unit: "calls" };
+  }
+  if (stage === 0 && progress && progress.total > 0) {
     return { done: Math.min(progress.done, progress.total), total: progress.total };
   }
   if (stage === 2 && progress?.message === NARRATION_MESSAGE && progress.total > 0) {

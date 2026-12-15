@@ -5,6 +5,7 @@ import type { NexusEvent, TourStep } from "@/contracts";
 import { AskBox } from "./AskBox";
 import type { AskRef } from "./ask";
 import { CodePanel } from "./CodePanel";
+import { MapOverlay } from "./MapOverlay";
 import { NexusDrawer } from "./NexusDrawer";
 import { StepCard } from "./StepCard";
 import { TopBar } from "./TopBar";
@@ -45,6 +46,7 @@ export function Player({
   const [glowModuleId, setGlowModuleId] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [video, setVideo] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [events, setEvents] = useState<NexusEvent[]>(recorded);
   const reduced = useReducedMotion();
   const codeRef = useRef<HTMLDivElement>(null);
@@ -163,7 +165,7 @@ export function Player({
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-[var(--tour-pad)] pt-3 lg:grid lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:overflow-hidden lg:px-4 lg:pb-4 lg:pt-4"
         style={{ "--tour-pad": `${transportHeight + 16}px` } as React.CSSProperties}
       >
-        <div data-tour-map className="h-[30svh] min-h-[190px] shrink-0 overflow-hidden rounded-xl bg-surface lg:h-full lg:min-h-0">
+        <div data-tour-map className="relative h-[160px] shrink-0 overflow-hidden rounded-xl bg-surface lg:h-full lg:min-h-0">
           <TourMap
             spec={spec}
             stepIndex={stepIndex}
@@ -171,6 +173,15 @@ export function Player({
             dockInset={transportHeight}
             onOpenFile={openFile}
           />
+          <button
+            type="button"
+            aria-label="Expand map"
+            title="Expand map"
+            onClick={() => setMapOpen(true)}
+            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg bg-raised/90 text-muted shadow-[inset_0_0_0_1px_var(--color-border)] hover:text-accent lg:hidden"
+          >
+            <ExpandIcon />
+          </button>
         </div>
 
         <div className="relative flex min-w-0 shrink-0 flex-col gap-3 lg:grid lg:h-full lg:min-h-0 lg:grid-rows-[minmax(0,42%)_auto_minmax(280px,1fr)] lg:gap-3 lg:overflow-hidden">
@@ -188,7 +199,7 @@ export function Player({
               className="lg:max-h-full"
             />
           </div>
-          <div className="order-3 flex min-w-0 flex-col lg:order-none">
+          <div className="fixed bottom-[var(--tour-pad)] right-3 z-20 flex min-w-0 flex-col lg:static lg:order-none lg:right-auto lg:bottom-auto lg:z-auto lg:w-full">
             <AskBox
               owner={owner}
               repo={repo}
@@ -210,8 +221,14 @@ export function Player({
       </main>
 
       <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 z-20 h-4 bg-gradient-to-t from-bg to-transparent lg:hidden"
+        style={{ bottom: transportHeight }}
+      />
+
+      <div
         ref={transportRef}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg px-3 pt-1 pb-[calc(env(safe-area-inset-bottom)+4px)] lg:static lg:z-auto lg:border-t-0 lg:bg-transparent lg:px-4 lg:pt-0 lg:pb-4"
+        className="fixed inset-x-0 bottom-0 z-30 bg-bg px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] lg:static lg:z-auto lg:bg-transparent lg:px-4 lg:pb-4"
       >
         <Transport
           stepIndex={stepIndex}
@@ -228,9 +245,35 @@ export function Player({
         />
       </div>
 
+      <MapOverlay
+        open={mapOpen}
+        spec={spec}
+        stepIndex={stepIndex}
+        glowModuleId={glowModuleId}
+        onClose={() => setMapOpen(false)}
+        onOpenFile={openFile}
+      />
+
       <NexusDrawer open={drawer} events={events} onClose={() => setDrawer(false)} />
 
-      <VideoDialog open={video} owner={owner} repo={repo} spec={spec} code={code} onClose={() => setVideo(false)} />
+      <VideoDialog
+        open={video}
+        owner={owner}
+        repo={repo}
+        spec={spec}
+        code={code}
+        depth={depth}
+        onDepth={setDepth}
+        onClose={() => setVideo(false)}
+      />
     </div>
+  );
+}
+
+function ExpandIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+      <path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4" />
+    </svg>
   );
 }

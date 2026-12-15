@@ -1,6 +1,7 @@
 "use client";
 
 import { useBeatProgress } from "./useBeatProgress";
+import { StepTrack } from "./StepTrack";
 
 type Props = {
   stepIndex: number;
@@ -50,11 +51,13 @@ function ControlButton({
   onClick,
   disabled,
   children,
+  className = "",
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
     <button
@@ -63,7 +66,7 @@ function ControlButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-text hover:bg-raised hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text hover:bg-raised hover:text-accent disabled:cursor-not-allowed disabled:opacity-35 lg:h-10 lg:w-10 ${className}`}
     >
       {children}
     </button>
@@ -84,11 +87,26 @@ export function Transport({
   onJump,
 }: Props) {
   const progress = useBeatProgress(beatMs, startedAt, playing);
+  const voiceName = `Voice ${voice ? "on" : "off"}`;
 
   return (
-    <div className="panel flex h-16 items-center gap-2 rounded-xl px-2 sm:gap-3 sm:px-3">
-      <div className="flex h-16 items-center gap-1.5 sm:gap-2">
-        <ControlButton label="Back" onClick={onBack} disabled={stepIndex === 0}>
+    <div className="panel flex flex-col rounded-xl px-2 lg:h-16 lg:flex-row lg:items-center lg:gap-2 lg:px-3">
+      <div className="order-1 flex h-6 items-center gap-2 lg:order-2 lg:h-auto lg:flex-1">
+        <div className="min-w-0 flex-1">
+          <StepTrack total={total} stepIndex={stepIndex} progress={progress} onJump={onJump} />
+        </div>
+        <span data-tour-step-count className="shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-muted">
+          <span className="sm:hidden">
+            {stepIndex + 1}/{total}
+          </span>
+          <span className="hidden sm:inline">
+            Step {stepIndex + 1} / {total}
+          </span>
+        </span>
+      </div>
+
+      <div className="order-2 flex h-11 items-center gap-0.5 lg:contents">
+        <ControlButton label="Back" onClick={onBack} disabled={stepIndex === 0} className="lg:order-1">
           <Chevron direction="left" />
         </ControlButton>
 
@@ -96,63 +114,29 @@ export function Transport({
           type="button"
           aria-label={playing ? "Pause" : "Play"}
           onClick={onTogglePlay}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-bg hover:bg-accent-glow"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-bg hover:bg-accent-glow lg:order-1 lg:h-10 lg:w-10"
         >
           <PlayGlyph playing={playing} />
         </button>
 
-        <ControlButton label="Next" onClick={onNext} disabled={stepIndex >= total - 1}>
+        <ControlButton label="Next" onClick={onNext} disabled={stepIndex >= total - 1} className="lg:order-1">
           <Chevron direction="right" />
         </ControlButton>
+
+        <button
+          type="button"
+          aria-pressed={voice}
+          aria-label={voiceName}
+          title={voiceName}
+          onClick={onToggleVoice}
+          className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg text-muted hover:bg-raised hover:text-text lg:order-4 lg:ml-0 lg:h-9 lg:w-auto lg:px-1.5"
+        >
+          <SpeakerIcon on={voice} />
+          <span aria-hidden className="hidden whitespace-nowrap text-xs lg:inline">
+            {voiceName}
+          </span>
+        </button>
       </div>
-
-      <div data-tour-dots className="flex h-6 min-w-0 flex-1 items-center gap-0.5 overflow-hidden sm:gap-1.5">
-        {Array.from({ length: total }).map((_, index) => (
-          <button
-            key={index}
-            type="button"
-            aria-label={`Go to step ${index + 1}`}
-            aria-current={index === stepIndex}
-            onClick={() => onJump(index)}
-            className="relative flex h-6 min-w-0 flex-1 items-center"
-          >
-            <span
-              aria-hidden
-              className={`relative h-1 w-full overflow-hidden rounded-lg ${
-                index === stepIndex ? "bg-accent/25" : index < stepIndex ? "bg-accent/40" : "bg-border"
-              }`}
-            >
-              {index === stepIndex ? (
-                <span
-                  className="absolute inset-y-0 left-0 rounded-lg bg-accent"
-                  style={{ width: `${Math.round(progress * 100)}%` }}
-                />
-              ) : null}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <span data-tour-step-count className="shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-muted">
-        <span className="sm:hidden">
-          {stepIndex + 1}/{total}
-        </span>
-        <span className="hidden sm:inline">
-          Step {stepIndex + 1} / {total}
-        </span>
-      </span>
-
-      <button
-        type="button"
-        aria-pressed={voice}
-        onClick={onToggleVoice}
-        className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-xs text-muted hover:bg-raised hover:text-text"
-      >
-        <SpeakerIcon on={voice} />
-        <span className="whitespace-nowrap text-xs">
-          Voice {voice ? "on" : "off"}
-        </span>
-      </button>
     </div>
   );
 }

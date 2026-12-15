@@ -86,8 +86,8 @@ async function checkPhone(browser, step) {
     .boundingBox();
   const mapFits = Boolean(map && active) && active.x >= map.x - 1 && active.x + active.width <= map.x + map.width + 1;
   record(
-    `phone step ${step}: map is 30svh and shows current module`,
-    Boolean(map) && Math.abs(map.height - 844 * 0.3) < 12 && mapFits,
+    `phone step ${step}: map is a 160px strip and shows current module`,
+    Boolean(map) && Math.abs(map.height - 160) < 12 && mapFits,
     map ? `h=${Math.round(map.height)} node=${active ? Math.round(active.width) + "px" : "missing"}` : "map missing",
   );
 
@@ -507,6 +507,171 @@ async function checkNarrationMarkup(browser) {
   await page.close();
 }
 
+async function checkPhoneTargets(browser) {
+  const page = await browser.newPage({ viewport: PHONE });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=3`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const targets = await page.evaluate(() => {
+    const player = document.querySelector("main")?.parentElement;
+    if (!player) return null;
+    const buttons = [...player.querySelectorAll("button")].filter((button) => {
+      const style = getComputedStyle(button);
+      const box = button.getBoundingClientRect();
+      return style.visibility !== "hidden" && style.display !== "none" && box.width > 0 && box.height > 0;
+    });
+    const small = [];
+    const named = {};
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      const label = button.getAttribute("aria-label") ?? button.textContent?.trim() ?? "";
+      const stepButton = /^Go to step \d+$/.test(label);
+      if (!stepButton && (box.width < 24 || box.height < 24)) {
+        small.push(`${label || "?"} ${Math.round(box.width)}x${Math.round(box.height)}`);
+      }
+      if (label) named[label] = { w: Math.round(box.width), h: Math.round(box.height) };
+    }
+    return { count: buttons.length, small, named };
+  });
+  record(
+    "phone targets: every visible button is at least 24x24",
+    Boolean(targets) && targets.small.length === 0,
+    targets ? `${targets.count} buttons${targets.small.length ? `, small: ${targets.small.join(", ")}` : ""}` : "player missing",
+  );
+
+  const primary = [
+    ["Play", "Pause"],
+    ["Next"],
+    ["Ask about this step"],
+    ["More"],
+    ["Beginner"],
+    ["Developer"],
+    ["Expert"],
+    ["Nexus"],
+    ["Copy link"],
+    ["Make video"],
+    ["Expand map"],
+    ["Previous", "Back"],
+  ];
+  const shortPrimary = primary.filter((group) => {
+    const size = group.map((label) => targets?.named[label]).find(Boolean);
+    return !size || size.h < 44;
+  });
+  record(
+    "phone targets: primary controls are at least 44px tall",
+    Boolean(targets) && shortPrimary.length === 0,
+    shortPrimary.length ? `short: ${shortPrimary.map((group) => group.join("/")).join(", ")}` : "all primary controls >= 44px",
+  );
+
+  const track = await page.evaluate(() => {
+    const steps = [...document.querySelectorAll("[data-tour-dots] button")];
+    return steps.map((button) => {
+      const box = button.getBoundingClientRect();
+      return { name: button.getAttribute("aria-label"), h: Math.round(box.height), w: Math.round(box.width) };
+    });
+  });
+  const namedSteps = track.every((entry, index) => entry.name === `Go to step ${index + 1}`);
+  const shortSteps = track.filter((entry) => entry.h < 24);
+  record(
+    "phone targets: step track keeps one 24px button per step named Go to step N",
+    track.length > 0 && namedSteps && shortSteps.length === 0,
+    `${track.length} steps, min height ${Math.min(...track.map((entry) => entry.h))}px`,
+  );
+
+  const codeTop = await page.evaluate(() => {
+    const scroller = document.querySelector("main");
+    const code = document.querySelector("[data-tour-code]");
+    if (!scroller || !code) return null;
+    return code.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  });
+  record(
+    "phone layout: code panel starts under 1.0 viewport height",
+    codeTop !== null && codeTop < 844,
+    codeTop === null ? "missing" : `${Math.round(codeTop)}px < 844px`,
+  );
+
+  const dock = await page.evaluate(() => {
+    const dock = document.querySelector("div.fixed.inset-x-0.bottom-0");
+    if (!dock) return null;
+    const inset = Number.parseFloat(getComputedStyle(dock).paddingBottom) || 0;
+    const box = dock.getBoundingClientRect();
+    const rows = [...dock.querySelectorAll(":scope > div")].length;
+    return { height: box.height, inset, rows };
+  });
+  record(
+    "phone dock: at most 72px plus the safe-area inset",
+    Boolean(dock) && dock.height <= 72 + (dock?.inset ?? 0) + 1,
+    dock ? `${Math.round(dock.height)}px (inset ${Math.round(dock.inset)}px)` : "dock missing",
+  );
+
+  const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  record("phone layout: no horizontal page overflow", noOverflow);
+
+  await page.getByRole("button", { name: "Expand map", exact: true }).click();
+  await page.waitForTimeout(700);
+  const overlay = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"][aria-label="Architecture map"]');
+    if (!dialog) return null;
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const nodes = [...dialog.querySelectorAll(".react-flow__node")].map((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left >= -1 && box.top >= -1 && box.right <= viewport.width + 1 && box.bottom <= viewport.height + 1;
+    });
+    return { total: nodes.length, inside: nodes.filter(Boolean).length };
+  });
+  record(
+    "phone map overlay: Expand map fits every module inside the viewport",
+    Boolean(overlay) && overlay.total > 0 && overlay.inside === overlay.total,
+    overlay ? `${overlay.inside}/${overlay.total} nodes inside` : "overlay missing",
+  );
+
+  await page.getByRole("button", { name: "Close map", exact: true }).click();
+  await page.waitForTimeout(400);
+  const closed = await page.evaluate(() => !document.querySelector('[role="dialog"][aria-label="Architecture map"]'));
+  record("phone map overlay: Close map closes the overlay", closed);
+
+  record("phone targets: no page errors", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
+async function checkMapEdges(browser) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=6`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const reading = await page.evaluate(() => {
+    const map = document.querySelector("[data-tour-map]");
+    if (!map) return null;
+    const nodes = [...map.querySelectorAll(".react-flow__node")].map((node) => node.getBoundingClientRect());
+    const edges = [...map.querySelectorAll(".react-flow__edge path")].map((path) => path.getBoundingClientRect());
+    const visible = edges.filter((box) => box.width > 1 && box.height > 1);
+    const uncovered = visible.filter((edge) => {
+      const mid = { x: edge.left + edge.width / 2, y: edge.top + edge.height / 2 };
+      return !nodes.some((node) => mid.x >= node.left && mid.x <= node.right && mid.y >= node.top && mid.y <= node.bottom);
+    });
+    const viewport = map.querySelector(".react-flow__viewport");
+    const zoom = viewport ? new DOMMatrixReadOnly(getComputedStyle(viewport).transform).a : 0;
+    return { edges: visible.length, uncovered: uncovered.length, zoom };
+  });
+  record(
+    "map edges: an import edge runs in the gap between modules",
+    Boolean(reading) && reading.uncovered > 0,
+    reading ? `${reading.uncovered}/${reading.edges} edges in a gap` : "map missing",
+  );
+  record(
+    "map edges: the viewport zoom is at least 0.55",
+    Boolean(reading) && reading.zoom >= 0.55,
+    reading ? `zoom ${reading.zoom.toFixed(3)}` : "map missing",
+  );
+
+  record("map edges: no page errors", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 const browser = await chromium.launch();
 try {
   await checkDesktop(browser, 1);
@@ -522,6 +687,8 @@ try {
   await checkPopover(browser, DESKTOP, "popover desktop");
   await checkPopover(browser, PHONE, "popover phone");
   await checkNarrationMarkup(browser);
+  await checkPhoneTargets(browser);
+  await checkMapEdges(browser);
 } finally {
   await browser.close();
 }

@@ -29,6 +29,7 @@ export function useMapCamera(
   stepIndex: number,
   spec: TourSpec,
   glowModuleId: string | null | undefined,
+  fitAllModules = false,
 ) {
   const instance = useFlowInstance<ModuleFlowNode, Edge<EdgeData>>();
   const reduced = useReducedMotion();
@@ -73,28 +74,28 @@ export function useMapCamera(
       const duration = reduced ? 0 : CAMERA_DURATION_MS;
       const frameNarrow = viewport.width < NARROW_WIDTH;
 
-      if (frameNarrow) {
-        const current = measured.find((box) => box.id === moduleId);
-        if (!current) return;
-        const boxMap = new Map(measured.map((box) => [box.id, box]));
-        const shown = visibleNeighborhood(moduleId, neighborIds, boxMap, viewport, NARROW_MAX_ZOOM);
-        const selected = measured.filter((box) => shown.includes(box.id));
-        const zoom = Math.min(
-          NARROW_MAX_ZOOM,
-          Math.max(NARROW_MIN_ZOOM, zoomFor(selected.length > 0 ? selected : [current], viewport, NARROW_PADDING)),
-        );
-        void instance.setViewport(centerViewport(current, viewport, zoom), { duration });
+      if (fitAllModules || !frameNarrow) {
+        if (!fitAll.current) {
+          fitAll.current = true;
+          const next = fitViewport(measured, viewport, FIT_PADDING, FIT_MAX_ZOOM, {
+            right: ATTRIBUTION_INSET,
+            bottom: ATTRIBUTION_INSET,
+          });
+          if (next) void instance.setViewport(next, { duration: 0 });
+        }
         return;
       }
 
-      if (!fitAll.current) {
-        fitAll.current = true;
-        const next = fitViewport(measured, viewport, FIT_PADDING, FIT_MAX_ZOOM, {
-          right: ATTRIBUTION_INSET,
-          bottom: ATTRIBUTION_INSET,
-        });
-        if (next) void instance.setViewport(next, { duration: 0 });
-      }
+      const current = measured.find((box) => box.id === moduleId);
+      if (!current) return;
+      const boxMap = new Map(measured.map((box) => [box.id, box]));
+      const shown = visibleNeighborhood(moduleId, neighborIds, boxMap, viewport, NARROW_MAX_ZOOM);
+      const selected = measured.filter((box) => shown.includes(box.id));
+      const zoom = Math.min(
+        NARROW_MAX_ZOOM,
+        Math.max(NARROW_MIN_ZOOM, zoomFor(selected.length > 0 ? selected : [current], viewport, NARROW_PADDING)),
+      );
+      void instance.setViewport(centerViewport(current, viewport, zoom), { duration });
     };
 
     frame = window.requestAnimationFrame(run);
@@ -117,7 +118,7 @@ export function useMapCamera(
       window.cancelAnimationFrame(frame);
       window.cancelAnimationFrame(resizeFrame);
     };
-  }, [glowModuleId, instance, reduced, spec, stepIndex]);
+  }, [fitAllModules, glowModuleId, instance, reduced, spec, stepIndex]);
 
   return containerRef;
 }

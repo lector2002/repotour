@@ -29,7 +29,7 @@ function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`flex h-9 shrink-0 items-center justify-center rounded-lg text-muted hover:text-accent ${className}`}
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:text-accent sm:h-9 sm:w-9 ${className}`}
     >
       {children}
     </button>
@@ -69,24 +69,24 @@ export function TopBar({ owner, repo, sha, calls, onOpenNexus, onMakeVideo }: Pr
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-3 sm:px-4">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:gap-3 sm:px-4">
       <Link href="/" className="shrink-0 font-display text-base font-semibold tracking-[-0.02em] text-text hover:text-accent">
         RepoTour
       </Link>
-      <div className="flex min-w-0 items-baseline gap-2">
+      <div className="flex min-w-0 flex-1 items-baseline gap-2">
         <span className="truncate font-mono text-sm text-text" title={`${owner}/${repo}`}>
           {owner}/{repo}
         </span>
         <span className="hidden shrink-0 font-mono text-xs text-tertiary sm:inline">{sha.slice(0, 7)}</span>
       </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
         <button
           type="button"
           aria-label="Nexus"
           title="Nexus run"
           onClick={onOpenNexus}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-muted hover:text-text"
+          className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs text-muted hover:text-text sm:h-9 sm:min-w-0"
         >
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-success" />
           <span aria-hidden className="text-xs">
@@ -97,7 +97,7 @@ export function TopBar({ owner, repo, sha, calls, onOpenNexus, onMakeVideo }: Pr
           </span>
         </button>
 
-        <IconButton label="Copy link" onClick={copyLink} className="w-9">
+        <IconButton label="Copy link" onClick={copyLink}>
           {copied ? <span aria-hidden className="font-mono text-xs text-success">✓</span> : <CopyIcon />}
         </IconButton>
 
@@ -106,7 +106,7 @@ export function TopBar({ owner, repo, sha, calls, onOpenNexus, onMakeVideo }: Pr
           aria-label="Make video"
           title="Make video"
           onClick={onMakeVideo}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10"
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:h-9"
         >
           <VideoIcon />
           <span aria-hidden className="hidden sm:inline">
