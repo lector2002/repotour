@@ -51,6 +51,7 @@ function buildNodes(
   stepIndex: number,
   glowModuleId: string | null | undefined,
   openId: string | null,
+  onToggle: (moduleId: string) => void,
   onOpenFile: (path: string) => void,
 ) {
   const step = spec.steps[stepIndex];
@@ -74,6 +75,7 @@ function buildNodes(
         active: module.id === currentModule,
         dimmed: module.id !== currentModule,
         open: module.id === openId,
+        onToggle: () => onToggle(module.id),
         onOpenFile,
       },
     };
@@ -233,10 +235,14 @@ function TourFlow({ spec, stepIndex, glowModuleId, onOpenFile }: Props) {
     [onOpenFile],
   );
 
+  const toggle = useCallback((moduleId: string) => {
+    setOpenId((prev) => (prev === moduleId ? null : moduleId));
+  }, []);
+
   const positions = useMemo(() => layoutModules(spec.modules, spec.moduleEdges), [spec.modules, spec.moduleEdges]);
   const nodes = useMemo(
-    () => buildNodes(spec, positions, stepIndex, glowModuleId, openId, openFile),
-    [spec, positions, stepIndex, glowModuleId, openId, openFile],
+    () => buildNodes(spec, positions, stepIndex, glowModuleId, openId, toggle, openFile),
+    [spec, positions, stepIndex, glowModuleId, openId, toggle, openFile],
   );
   const edges = useMemo(() => buildEdges(spec, stepIndex), [spec, stepIndex]);
 

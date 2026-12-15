@@ -9,6 +9,15 @@ export default async function TourPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { owner, repo } = await params;
-  const initial = readUrlState(await searchParams);
-  return <TourView owner={decodeURIComponent(owner)} repo={decodeURIComponent(repo)} initial={initial} />;
+  const search = await searchParams;
+  const analyze = (Array.isArray(search.analyze) ? search.analyze[0] : search.analyze) === "1";
+  const initial = readUrlState(search);
+  return (
+    <TourView
+      owner={decodeURIComponent(owner)}
+      repo={decodeURIComponent(repo)}
+      initial={initial}
+      forceAnalysis={analyze}
+    />
+  );
 }

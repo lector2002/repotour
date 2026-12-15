@@ -128,6 +128,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
           <motion.div
             role="dialog"
             aria-label="Make video"
+            data-video-phase={phase}
             initial={{ y: 16, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 16, opacity: 0 }}
@@ -208,6 +209,7 @@ export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
                     <a
                       href={result.url}
                       download={filename}
+                      data-video-download
                       className="rounded-full border border-accent/50 bg-accent px-4 py-1.5 text-xs font-semibold text-bg shadow-glow hover:bg-accent-glow"
                     >
                       Download

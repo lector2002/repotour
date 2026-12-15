@@ -30,6 +30,8 @@ function EventRow({ event }: { event: NexusEvent }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
+      data-nexus-event={event.stage}
+      data-status={event.status}
       className="flex items-center gap-2 rounded-lg border border-border/60 bg-raised/40 px-2.5 py-1.5 text-xs"
     >
       <span className="w-14 shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 text-center font-mono text-[10px] uppercase tracking-wide text-muted">
@@ -87,7 +89,12 @@ function RoutedToList({ events }: { events: NexusEvent[] }) {
   return (
     <ul className="flex flex-col gap-1.5">
       {counts.map((entry) => (
-        <li key={entry.model} className="flex items-center gap-2 text-xs">
+        <li
+          key={entry.model}
+          data-model={entry.model}
+          data-calls={entry.calls}
+          className="flex items-center gap-2 text-xs"
+        >
           <span className="w-44 shrink-0 truncate font-mono text-text" title={entry.model}>
             {entry.model}
           </span>
@@ -109,7 +116,11 @@ function RoutedToList({ events }: { events: NexusEvent[] }) {
 export function NexusPanel({ events, running, error }: { events: NexusEvent[]; running: boolean; error: string | null }) {
   const totals = computeTotals(events);
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+    <section
+      data-nexus-panel
+      aria-label="Nexus live routing"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+    >
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="flex items-center gap-2 text-sm font-medium text-text">
           {running ? (

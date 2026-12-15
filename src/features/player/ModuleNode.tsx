@@ -11,6 +11,7 @@ export type ModuleNodeData = {
   active: boolean;
   dimmed: boolean;
   open: boolean;
+  onToggle: () => void;
   onOpenFile: (path: string) => void;
 };
 
@@ -22,6 +23,15 @@ export function ModuleNode({ data }: NodeProps<ModuleFlowNode>) {
   return (
     <>
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={`${data.name} module`}
+        aria-expanded={data.open}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          data.onToggle();
+        }}
         data-module={data.moduleId}
         data-active={data.active ? "true" : "false"}
         className={`flex h-full w-full cursor-pointer flex-col justify-center rounded-xl border bg-surface px-3.5 ${

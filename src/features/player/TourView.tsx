@@ -23,15 +23,18 @@ export function TourView({
   owner,
   repo,
   initial,
+  forceAnalysis = false,
 }: {
   owner: string;
   repo: string;
   initial: PlayerUrlState;
+  forceAnalysis?: boolean;
 }) {
-  const [phase, setPhase] = useState<Phase>("loading");
+  const [phase, setPhase] = useState<Phase>(forceAnalysis ? "analysis" : "loading");
   const [payload, setPayload] = useState<TourPayload | null>(null);
 
   useEffect(() => {
+    if (forceAnalysis) return;
     let active = true;
     fetchTour(owner, repo)
       .then((found) => {
@@ -49,7 +52,7 @@ export function TourView({
     return () => {
       active = false;
     };
-  }, [owner, repo]);
+  }, [owner, repo, forceAnalysis]);
 
   const onAnalysisDone = useCallback(() => {
     loadTour(owner, repo, 4)
@@ -83,7 +86,7 @@ export function TourView({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.35, ease: "easeOut" }}
         >
-          <AnalysisView owner={owner} repo={repo} onDone={onAnalysisDone} />
+          <AnalysisView owner={owner} repo={repo} onDone={onAnalysisDone} hold={forceAnalysis} />
         </motion.div>
       ) : (
         <motion.div

@@ -17,20 +17,25 @@ export function AnalysisView({
   owner,
   repo,
   onDone,
+  hold = false,
 }: {
   owner: string;
   repo: string;
   onDone?: () => void;
+  hold?: boolean;
 }) {
   const { events, progress, status, error } = useAnalysis(owner, repo);
   const running = status === "idle" || status === "running";
 
   useEffect(() => {
-    if (status === "done") onDone?.();
-  }, [status, onDone]);
+    if (status === "done" && !hold) onDone?.();
+  }, [status, hold, onDone]);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14">
+    <div
+      data-analysis-status={status}
+      className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14"
+    >
       <header className="flex flex-col gap-2">
         <Link href="/" className="w-fit font-mono text-xs text-muted hover:text-accent">
           ← RepoTour
@@ -46,6 +51,15 @@ export function AnalysisView({
 
       <ProgressBar progress={progress} />
       <NexusPanel events={events} running={running} error={error} />
+      {hold && status === "done" ? (
+        <button
+          type="button"
+          onClick={() => onDone?.()}
+          className="h-11 w-fit rounded-xl border border-accent/40 bg-accent px-5 text-sm font-medium text-bg hover:bg-accent-glow"
+        >
+          Open the tour
+        </button>
+      ) : null}
     </div>
   );
 }

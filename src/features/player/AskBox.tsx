@@ -197,7 +197,9 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
                   {log.map((entry) => (
                     <li key={entry.id} className="rounded-xl border border-border/60 bg-raised/40 px-3 py-2.5">
                       <p className="mb-1.5 text-xs text-muted">“{entry.question}”</p>
-                      <p className="text-sm leading-relaxed text-text">{entry.answer}</p>
+                      <p data-ask-answer className="text-sm leading-relaxed text-text">
+                        {entry.answer}
+                      </p>
                       <RefChips refs={entry.refs} onRef={onRef} />
                       <MetaLine event={entry.event} />
                     </li>
