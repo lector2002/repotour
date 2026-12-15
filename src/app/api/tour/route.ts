@@ -1,7 +1,10 @@
-import { readTour, readTourBundle, latestTourSha } from "@/server/analyze/store";
+import { latestTourSha, readEvents, readTour, readTourBundle } from "@/server/analyze/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_MODULE_FILE_BYTES = 48 * 1024;
+const MAX_INLINE_BYTES = 3 * 1024 * 1024;
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -29,9 +32,26 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const code: Record<string, string> = {};
+  let inlineBytes = 0;
   for (const file of bundle.files) {
-    if (needed.has(file.path)) code[file.path] = file.content;
+    if (!needed.has(file.path)) continue;
+    code[file.path] = file.content;
+    inlineBytes += file.content.length;
   }
 
-  return Response.json({ spec, code });
+  const byPath = new Map(bundle.files.map((file) => [file.path, file]));
+  for (const module of spec.modules) {
+    for (const path of module.files) {
+      if (code[path] !== undefined) continue;
+      const file = byPath.get(path);
+      if (!file || file.size > MAX_MODULE_FILE_BYTES) continue;
+      if (inlineBytes + file.content.length > MAX_INLINE_BYTES) continue;
+      code[path] = file.content;
+      inlineBytes += file.content.length;
+    }
+  }
+
+  const events = (await readEvents(owner, repo, sha)).map((event) => ({ ...event, recorded: true }));
+
+  return Response.json({ spec, code, events });
 }

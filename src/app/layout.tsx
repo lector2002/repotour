@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import "@xyflow/react/dist/style.css";
 import "./globals.css";
 
 const inter = Inter({

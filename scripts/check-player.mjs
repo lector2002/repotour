@@ -1,0 +1,152 @@
+import { chromium } from "playwright";
+
+const BASE = "http://localhost:4000";
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+const results = [];
+function record(name, pass, detail) {
+  results.push({ name, pass, detail });
+  console.log(`${pass ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
+}
+
+async function waitForTour(page) {
+  await page.waitForSelector("[data-tour-map] .react-flow__node", { timeout: 45000 });
+  await page.waitForTimeout(2200);
+}
+
+async function mapAndNode(page, viewport) {
+  const map = await page.locator("[data-tour-map]").boundingBox();
+  const active = await page
+    .locator("[data-tour-map] .react-flow__node[data-id] [data-active='true']")
+    .first()
+    .boundingBox();
+  const nodeEl = await page.locator("[data-tour-map] .react-flow__node[data-id]").first().boundingBox();
+  return { map, active, nodeEl, viewport };
+}
+
+async function checkDesktop(browser, step) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=${step}`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const { map, active } = await mapAndNode(page, DESKTOP);
+  record(
+    `desktop step ${step}: map width > 700px`,
+    Boolean(map && map.width > 700),
+    map ? `${Math.round(map.width)}x${Math.round(map.height)}` : "map missing",
+  );
+
+  const activeInView =
+    Boolean(map && active) &&
+    active.x >= map.x - 1 &&
+    active.y >= map.y - 1 &&
+    active.x + active.width <= map.x + map.width + 1 &&
+    active.y + active.height <= map.y + map.height + 1;
+  record(
+    `desktop step ${step}: current module inside map viewport`,
+    activeInView,
+    active ? `node at ${Math.round(active.x)},${Math.round(active.y)} ${Math.round(active.width)}x${Math.round(active.height)}` : "active node missing",
+  );
+
+  record(
+    `desktop step ${step}: current module width >= 150px`,
+    Boolean(active && active.width >= 150),
+    active ? `${Math.round(active.width)}px` : "missing",
+  );
+
+  const label = await page
+    .locator("[data-tour-map] .react-flow__node[data-id] [data-active='true'] > div:first-child")
+    .first()
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize) * (el.getBoundingClientRect().width / (el.scrollWidth || 1)))
+    .catch(() => 0);
+  record(
+    `desktop step ${step}: module label >= 13px on screen`,
+    label >= 13,
+    `${label.toFixed(1)}px`,
+  );
+
+  record(`desktop step ${step}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
+async function checkPhone(browser, step) {
+  const page = await browser.newPage({ viewport: PHONE });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=${step}`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const map = await page.locator("[data-tour-map]").boundingBox();
+  const active = await page
+    .locator("[data-tour-map] .react-flow__node[data-id] [data-active='true']")
+    .first()
+    .boundingBox();
+  const mapFits = Boolean(map && active) && active.x >= map.x - 1 && active.x + active.width <= map.x + map.width + 1;
+  record(
+    `phone step ${step}: map is 38vh and shows current module`,
+    Boolean(map) && Math.abs(map.height - 844 * 0.38) < 12 && mapFits,
+    map ? `h=${Math.round(map.height)} node=${active ? Math.round(active.width) + "px" : "missing"}` : "map missing",
+  );
+
+  const noHScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  record(`phone step ${step}: no horizontal scroll`, noHScroll);
+
+  const stepText = await page.locator("text=/Step \\d+ \\/ \\d+/").first().isVisible().catch(() => false);
+  record(`phone step ${step}: transport shows "Step n / N"`, stepText);
+
+  const card = page.locator("[data-tour-code-panel]");
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const panel = await card.boundingBox();
+  const visible = await card.isVisible();
+  const inViewport = Boolean(panel) && panel.y < 844 && panel.y + panel.height > 0;
+  record(
+    `phone step ${step}: code panel visible after scrolling`,
+    visible && inViewport,
+    panel ? `y=${Math.round(panel.y)} h=${Math.round(panel.height)}` : "missing",
+  );
+
+  const cardBox = await page.locator("[data-tour-code-panel]").boundingBox();
+  await page.evaluate(() => {
+    const scroller = document.querySelector("main");
+    if (scroller) scroller.scrollTo({ top: scroller.scrollHeight, behavior: "instant" });
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  });
+  await page.waitForTimeout(300);
+  const clear = await page.evaluate(() => {
+    const transport = document.querySelector("div.fixed.inset-x-0.bottom-0");
+    const panel = document.querySelector("[data-tour-code-panel]");
+    if (!transport || !panel) return false;
+    const t = transport.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    return p.bottom <= t.top + 2;
+  });
+  record(
+    `phone step ${step}: transport bar does not cover content`,
+    clear,
+    cardBox ? "panel bottom cleared at page end" : "missing",
+  );
+
+  record(`phone step ${step}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
+const browser = await chromium.launch();
+try {
+  await checkDesktop(browser, 1);
+  await checkDesktop(browser, 3);
+  await checkPhone(browser, 1);
+  await checkPhone(browser, 3);
+} finally {
+  await browser.close();
+}
+
+const failed = results.filter((entry) => !entry.pass);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+if (failed.length > 0) {
+  console.log(`FAILED: ${failed.map((entry) => entry.name).join("; ")}`);
+  process.exitCode = 1;
+}
