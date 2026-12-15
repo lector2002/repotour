@@ -1,0 +1,37 @@
+# AI Context
+
+> Updated: 2026-12-15
+> Level: Small
+> Status: active
+
+## Project
+RepoTour: paste any public GitHub repo and get an interactive, narrated guided tour (architecture map, highlighted real code, depth slider, Ask, explainer video). Fireworks Ultra-fast Buildathon, Indie track. Deadline 2026-12-21 07:59 UTC.
+
+## Current State
+Prototype under construction. Code is written by Factory Droid on Nexus; Claude Code plans, reviews, tests and commits. Log: `output/droid-log.md`.
+
+## Feature Map
+- Landing > repo input - `src/app/page.tsx`
+- Analysis > live Nexus panel - `src/features/nexus/`, `src/app/api/analyze/route.ts`
+- Tour > player (map, code, narration, depth, ask) - `src/app/tour/[owner]/[repo]/page.tsx`, `src/features/player/`
+- Tour > video export - `src/features/video/`
+
+## Key Files
+- `src/contracts/` - zod schemas: TourSpec, NexusEvent, etc.
+- `src/server/ingest/` - tarball fetch, filters, imports, symbols, ranking, cache
+- `src/server/nexus/` - OpenAI SDK client on Nexus, JSON validation + retry
+- `src/server/analyze/` - per-file summaries, architecture, flows, tour script, depth, validation
+
+## Commands
+- Run: `npm run dev`
+- Test: `npm test`, `npm run typecheck`
+
+## Decisions
+- 2026-12-15: HEAD sha from `github.com/<o>/<r>.git/info/refs` (no token, no API rate limit); tarball from codeload by sha.
+- 2026-12-15: File cache in `cache/` (no SQLite native builds on Windows).
+- 2026-12-15: Nexus `auto` routes per request (seen: deepseek-v4p1-flash, glm-5p3); model read from `response.model`. Use large `max_tokens`: reasoning tokens count.
+- 2026-12-15: Import edges and line ranges are computed in code; model output is repaired against real files.
+
+## Avoid
+- Never read or print `.env.local`. No GitHub remote, no push without the owner's yes.
+- No code copied from earlier projects (buildathon rule).
