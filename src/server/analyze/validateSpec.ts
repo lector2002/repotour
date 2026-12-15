@@ -11,8 +11,10 @@ import {
   type TourStep,
 } from "@/contracts";
 import { extractSymbols } from "@/server/ingest";
-import { dirname } from "@/server/ingest/paths";
+import { isCiOrHiddenPath, isConfigPath, isDocPath, isTestPath } from "@/server/ingest/classify";
+import { dirname, extensionOf } from "@/server/ingest/paths";
 import { countLines } from "@/server/ingest/text";
+import { isFixturePath } from "./fileSummaries";
 
 export type RawModule = { id: string; name: string; description: string; files: string[] };
 export type RawFlow = { id: string; title: string; summary: string; steps: { moduleId: string; file: string; note: string }[] };
@@ -59,6 +61,52 @@ function otherModule(modules: Module[], usedIds: Set<string>): Module {
   const module: Module = { id, name: "Other", description: OTHER_DESCRIPTION, files: [] };
   modules.push(module);
   return module;
+}
+
+const SUPPORT_DIRS = new Set(["example", "examples", "sample", "samples", "demo", "demos", "benchmark", "benchmarks", "bench", "fixtures", "__fixtures__", "testdata"]);
+
+function isExampleFile(filePath: string): boolean {
+  const segments = filePath.toLowerCase().split("/").slice(0, -1);
+  return segments.some((segment) => SUPPORT_DIRS.has(segment) && segment !== "fixtures" && segment !== "__fixtures__" && segment !== "testdata");
+}
+
+export function isSupportFile(filePath: string): boolean {
+  if (isTestPath(filePath) || isDocPath(filePath) || isConfigPath(filePath) || isCiOrHiddenPath(filePath)) return true;
+  const ext = extensionOf(filePath);
+  return ["md", "mdx", "rst"].includes(ext);
+}
+
+function supportShare(module: Module): number {
+  if (module.files.length === 0) return 0;
+  return module.files.filter((filePath) => isSupportFile(filePath)).length / module.files.length;
+}
+
+function isTestLike(filePath: string): boolean {
+  return !isExampleFile(filePath) && (isTestPath(filePath) || isFixturePath(filePath));
+}
+
+export function mergeSupportModules(modules: Module[]): Module[] {
+  const support = modules.filter((module) => supportShare(module) > 0.5);
+  if (support.length <= 2) return modules;
+
+  const kept = modules.filter((module) => supportShare(module) <= 0.5);
+  const usedIds = new Set(modules.map((module) => module.id));
+  const supportFiles = support.flatMap((module) => module.files);
+  const testsFiles = supportFiles.filter((filePath) => isTestLike(filePath));
+  const otherFiles = supportFiles.filter((filePath) => !isTestLike(filePath));
+
+  const merged: Module[] = [...kept];
+  if (testsFiles.length > 0) {
+    const id = uniqueId("tests", usedIds);
+    usedIds.add(id);
+    merged.push({ id, name: "Tests", description: "Tests, fixtures and test data.", files: testsFiles });
+  }
+  if (otherFiles.length > 0) {
+    const id = uniqueId("examples-and-docs", usedIds);
+    merged.push({ id, name: "Examples & docs", description: "Examples, documentation, configuration and CI.", files: otherFiles });
+  }
+
+  return merged;
 }
 
 export function repairModules(raw: RawModule[], files: SourceFile[]): { modules: Module[]; owner: Map<string, string> } {
@@ -108,7 +156,15 @@ export function repairModules(raw: RawModule[], files: SourceFile[]): { modules:
     owner.set(filePath, home.id);
   }
 
-  return { modules: modules.filter((module) => module.files.length > 0), owner };
+  const kept = modules.filter((module) => module.files.length > 0);
+  const merged = mergeSupportModules(kept);
+  if (merged === kept) return { modules: merged, owner };
+
+  const mergedOwner = new Map<string, string>();
+  for (const module of merged) {
+    for (const filePath of module.files) mergedOwner.set(filePath, module.id);
+  }
+  return { modules: merged, owner: mergedOwner };
 }
 
 export function repairLines(

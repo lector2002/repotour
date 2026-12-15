@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FileSummary, ImportEdge, RepoMeta, SourceFile, TourStep } from "@/contracts";
 import { countLines } from "@/server/ingest/text";
-import { repairModules, repairLines, repairSteps, buildModuleEdges, validateSpec } from "./validateSpec";
+import { repairModules, repairLines, repairSteps, buildModuleEdges, mergeSupportModules, validateSpec } from "./validateSpec";
 
 const meta: RepoMeta = {
   source: "github",
@@ -98,6 +98,41 @@ describe("repairModules", () => {
     );
     expect(modules.some((module) => module.id === "ghost")).toBe(false);
     expect(modules.every((module) => module.files.length > 0)).toBe(true);
+  });
+});
+
+describe("mergeSupportModules", () => {
+  it("merges three or more support modules into Tests and Examples & docs", () => {
+    const merged = mergeSupportModules([
+      { id: "app", name: "App", description: "Source.", files: ["lib/app.js"] },
+      { id: "api-tests", name: "API tests", description: "Tests.", files: ["test/api.js", "test/support.js"] },
+      { id: "fixtures", name: "Fixtures", description: "Fixtures.", files: ["test/fixtures/a.txt"] },
+      { id: "examples", name: "Examples", description: "Examples.", files: ["examples/a.js", "examples/b.js"] },
+      { id: "config", name: "Config", description: "Config.", files: [".github/workflows/ci.yml", "package.json"] },
+    ]);
+    expect(merged.map((module) => module.id)).toEqual(["app", "tests", "examples-and-docs"]);
+    expect(merged[1]?.files).toEqual(["test/api.js", "test/support.js", "test/fixtures/a.txt"]);
+    expect(merged[2]?.files).toEqual(["examples/a.js", "examples/b.js", ".github/workflows/ci.yml", "package.json"]);
+  });
+
+  it("leaves two support modules alone", () => {
+    const modules = [
+      { id: "app", name: "App", description: "Source.", files: ["lib/app.js"] },
+      { id: "tests", name: "Tests", description: "Tests.", files: ["test/a.js"] },
+      { id: "docs", name: "Docs", description: "Docs.", files: ["docs/guide.md"] },
+    ];
+    expect(mergeSupportModules(modules)).toBe(modules);
+  });
+
+  it("keeps a module whose files are mostly source", () => {
+    const modules = [
+      { id: "mixed", name: "Mixed", description: "Mostly source.", files: ["lib/a.js", "lib/b.js", "test/c.js"] },
+      { id: "t1", name: "T1", description: "Tests.", files: ["test/a.js"] },
+      { id: "t2", name: "T2", description: "Tests.", files: ["test/b.js"] },
+      { id: "t3", name: "T3", description: "Tests.", files: ["test/d.js"] },
+    ];
+    const merged = mergeSupportModules(modules);
+    expect(merged.map((module) => module.id)).toEqual(["mixed", "tests"]);
   });
 });
 

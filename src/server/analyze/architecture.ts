@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FileSummary, ImportEdge, NexusEvent, SourceFile } from "@/contracts";
 import { callJson } from "@/server/nexus/client";
+import { isSupportFile } from "./validateSpec";
 
 export type ArchitectureResult = {
   overview: string;
@@ -87,6 +88,7 @@ function summaryLines(summaries: FileSummary[], limit = MAX_SUMMARY_LINES): stri
 }
 
 export function buildArchitecturePrompt(input: ArchitectureInput): string {
+  const support = input.files.filter((file) => isSupportFile(file.path)).length;
   return [
     `Repository: ${input.repoName}`,
     "",
@@ -103,10 +105,17 @@ export function buildArchitecturePrompt(input: ArchitectureInput): string {
       .map((edge) => `${edge.from} -> ${edge.to}`)
       .join("\n"),
     "",
+    `The input has ${input.files.length - support} source files and ${support} support files (tests, examples, docs, config).`,
+    "",
     "Task: describe the architecture and split the code into 4 to 9 modules.",
     "Rules:",
     "- overview: 3-4 plain sentences, what the repository is and how it is built. No file paths.",
-    "- modules: 4 to 9; each covers one coherent area of the codebase.",
+    "- The map is for reading the real code: modules must describe the main source by responsibility.",
+    "- At least 60% of modules must cover non-test, non-example source files, and at least 3 when the input has 3 or more source files.",
+    "- A small core is still split: one module per concern or per main file (for a web framework: entry, application, request, response, router, view, utils).",
+    "- Tests and fixtures go in at most one module named \"Tests\".",
+    "- Examples, docs, config and CI go in at most one module named \"Examples & docs\".",
+    "- Never group unrelated source files into a single \"core\" module just because the repo is small.",
     "- modules[].id: kebab-case, stable, unique.",
     "- modules[].name: 2-3 words.",
     "- modules[].description: one sentence.",
