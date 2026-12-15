@@ -11,7 +11,7 @@ export function Landing() {
         <span className="font-mono text-sm tracking-tight text-text/90">RepoTour</span>
       </header>
 
-      <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-10 py-10 lg:grid lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:items-center lg:gap-12 lg:py-0">
+      <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center gap-10 py-10 lg:grid lg:grid-cols-[minmax(0,43fr)_minmax(0,57fr)] lg:items-center lg:gap-12 lg:py-0">
         <div className="flex flex-col">
           <h1
             className="landing-rise max-w-[15ch] text-4xl font-semibold leading-[1.02] tracking-[-0.045em] text-text sm:text-5xl lg:text-[3.4rem]"
@@ -32,7 +32,7 @@ export function Landing() {
           </div>
         </div>
 
-        <div className="landing-rise w-full lg:pl-4" style={{ animationDelay: "250ms" }}>
+        <div className="landing-rise w-full lg:max-w-[760px] lg:pl-4" style={{ animationDelay: "250ms" }}>
           <TourPreview />
         </div>
       </div>

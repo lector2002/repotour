@@ -48,7 +48,7 @@ export function RepoForm() {
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
-          className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-surface px-4 font-mono text-sm text-text placeholder:text-muted/70 focus:border-accent focus:shadow-glow focus:outline-none"
+          className="h-12 w-full min-w-0 rounded-xl border border-border bg-surface px-4 font-mono text-sm text-text placeholder:text-muted/70 focus:border-accent focus:shadow-glow focus:outline-none sm:flex-1"
         />
         <button
           type="submit"
