@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { FileSummary, ImportEdge, NexusEvent, SourceFile } from "@/contracts";
 import { callJson } from "@/server/nexus/client";
-import { isSupportFile } from "./validateSpec";
+import { isSupportFile } from "./supportFiles";
 
 export type ArchitectureResult = {
   overview: string;

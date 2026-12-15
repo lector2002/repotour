@@ -1,5 +1,6 @@
 import type { ImportEdge, Module } from "@/contracts";
 import { basename, dirname } from "@/server/ingest/paths";
+import { isSupportFile, isTestLike } from "./supportFiles";
 
 const MIN_SPLIT_FILES = 150;
 const SPLIT_SHARE = 0.15;
@@ -185,8 +186,8 @@ function withSuffix(name: string, suffix: string): string {
   return `${truncateName(name, MAX_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
 }
 
-export function assignNames(base: string, bins: { groups: Group[] }[]): string[] {
-  const used = new Set<string>();
+export function assignNames(base: string, bins: { groups: Group[] }[], taken: Iterable<string> = []): string[] {
+  const used = new Set(taken);
   const names: string[] = [];
   for (const bin of bins) {
     const candidates = labelCandidates(base, bin.groups);
@@ -223,6 +224,16 @@ function buildOwner(modules: Module[]): Map<string, string> {
   return owner;
 }
 
+function baseFor(module: Module): string {
+  const files = module.files;
+  const support = files.filter((filePath) => isSupportFile(filePath));
+  if (support.length * 2 > files.length) {
+    const tests = support.filter((filePath) => isTestLike(filePath)).length;
+    return tests * 2 > support.length ? "Tests" : "Examples & docs";
+  }
+  return module.name === "Other" ? "Code" : module.name;
+}
+
 export function splitModules(modules: Module[], edges: ImportEdge[]): { modules: Module[]; owner: Map<string, string> } {
   const total = modules.reduce((sum, module) => sum + module.files.length, 0);
   if (total < MIN_SPLIT_FILES) return { modules, owner: buildOwner(modules) };
@@ -231,17 +242,19 @@ export function splitModules(modules: Module[], edges: ImportEdge[]): { modules:
   const adj = adjacency(edges);
   const out: Module[] = [];
   const usedIds = new Set(modules.map((module) => module.id));
+  const usedNames = new Set(modules.map((module) => module.name));
 
   for (const module of modules) {
     if (module.files.length <= cap) {
       out.push(module);
       continue;
     }
-    const base = module.name === "Other" ? "Code" : module.name;
+    const base = baseFor(module);
     const bins = packGroups(groupFiles(module.files, cap), cap, adj);
-    const names = assignNames(base, bins);
+    const names = assignNames(base, bins, usedNames);
     bins.forEach((bin, index) => {
       const name = names[index] ?? base;
+      usedNames.add(name);
       const id = uniqueId(kebab(name), usedIds);
       usedIds.add(id);
       out.push({ id, name, description: binDescription(bin.groups), files: bin.groups.flatMap((group) => group.files) });

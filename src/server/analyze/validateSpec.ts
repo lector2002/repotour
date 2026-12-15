@@ -11,10 +11,9 @@ import {
   type TourStep,
 } from "@/contracts";
 import { extractSymbols } from "@/server/ingest";
-import { isCiOrHiddenPath, isConfigPath, isDocPath, isTestPath } from "@/server/ingest/classify";
-import { dirname, extensionOf } from "@/server/ingest/paths";
+import { dirname } from "@/server/ingest/paths";
 import { countLines } from "@/server/ingest/text";
-import { isFixturePath } from "./fileSummaries";
+import { isSupportFile, isTestLike } from "./supportFiles";
 import { splitModules } from "./splitModules";
 
 export type RawModule = { id: string; name: string; description: string; files: string[] };
@@ -64,26 +63,9 @@ function otherModule(modules: Module[], usedIds: Set<string>): Module {
   return module;
 }
 
-const SUPPORT_DIRS = new Set(["example", "examples", "sample", "samples", "demo", "demos", "benchmark", "benchmarks", "bench", "fixtures", "__fixtures__", "testdata"]);
-
-function isExampleFile(filePath: string): boolean {
-  const segments = filePath.toLowerCase().split("/").slice(0, -1);
-  return segments.some((segment) => SUPPORT_DIRS.has(segment) && segment !== "fixtures" && segment !== "__fixtures__" && segment !== "testdata");
-}
-
-export function isSupportFile(filePath: string): boolean {
-  if (isTestPath(filePath) || isDocPath(filePath) || isConfigPath(filePath) || isCiOrHiddenPath(filePath)) return true;
-  const ext = extensionOf(filePath);
-  return ["md", "mdx", "rst"].includes(ext);
-}
-
 function supportShare(module: Module): number {
   if (module.files.length === 0) return 0;
   return module.files.filter((filePath) => isSupportFile(filePath)).length / module.files.length;
-}
-
-function isTestLike(filePath: string): boolean {
-  return !isExampleFile(filePath) && (isTestPath(filePath) || isFixturePath(filePath));
 }
 
 export function mergeSupportModules(modules: Module[]): Module[] {

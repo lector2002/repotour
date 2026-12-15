@@ -124,3 +124,22 @@ describe("splitModules names", () => {
     for (const mod of modules) expect(mod.name.length).toBeLessThanOrEqual(32);
   });
 });
+
+describe("splitModules base names", () => {
+  it("names a doc-example Other after examples, not code", () => {
+    const exampleFiles = Array.from({ length: 10 }, (_, topic) =>
+      Array.from({ length: 20 }, (_, i) => `docs_src/topic${topic}/tutorial${i}.py`),
+    ).flat();
+    const libFiles = Array.from({ length: 200 }, (_, i) => `fastapi/mod${i}.py`);
+    const input = [module("library", "Library", libFiles), module("other", "Other", exampleFiles)];
+
+    const { modules, owner } = splitModules(input, []);
+
+    const exampleBins = modules.filter((m) => m.files.some((filePath) => filePath.startsWith("docs_src/")));
+    expect(exampleBins.length).toBeGreaterThan(1);
+    for (const bin of exampleBins) expect(bin.name.startsWith("Examples & docs")).toBe(true);
+    expect(modules.some((m) => m.name.startsWith("Code"))).toBe(false);
+    expect(modules.flatMap((m) => m.files).length).toBe(400);
+    expect(owner.get("docs_src/topic0/tutorial0.py")).toBeDefined();
+  });
+});
