@@ -167,6 +167,8 @@ export function NexusPanel({ events, running, error }: { events: NexusEvent[]; r
         ) : null}
       </div>
 
+      <p className="-mt-3 text-[11px] text-muted">Open models only, routed by Nexus Auto.</p>
+
       <TotalsRow events={events} running={running} />
 
       <div>

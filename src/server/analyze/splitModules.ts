@@ -135,17 +135,84 @@ function packGroups(groups: Group[], cap: number, adj: Map<string, Set<string>>)
   return bins;
 }
 
-function binName(base: string, groups: Group[]): string {
-  const largest = groups.reduce((best, group) => (group.files.length > best.files.length ? group : best));
-  let name = `${base}: ${largest.label}`;
-  if (groups.length > 1) name += ` +${groups.length - 1}`;
-  return name.length > MAX_NAME_LENGTH ? name.slice(0, MAX_NAME_LENGTH) : name;
-}
-
 function binDescription(groups: Group[]): string {
   const folders = [...new Set(groups.flatMap((group) => group.files.map(dirname)).filter(Boolean))].sort();
   const shown = folders.slice(0, 3);
   return shown.length > 0 ? `Files under ${shown.join(", ")}.` : "Files at the repo root.";
+}
+
+function humanizeLabel(label: string): string {
+  return label.replace(/[_-]+/g, " ").trim();
+}
+
+function normalizedLabel(label: string): string {
+  return humanizeLabel(label).toLowerCase().replace(/s$/, "");
+}
+
+function labelCandidates(base: string, groups: Group[]): string[] {
+  const ordered = [...groups].sort((a, b) => b.files.length - a.files.length);
+  const labels = ordered.map((group) => humanizeLabel(group.label)).filter(Boolean);
+  const baseKey = normalizedLabel(base);
+  const eligible = ordered
+    .filter((group) => !isHiddenGroup(group))
+    .map((group) => humanizeLabel(group.label))
+    .filter((label) => Boolean(label) && normalizedLabel(label) !== baseKey);
+  return eligible.length > 0 ? eligible : labels;
+}
+
+function isHiddenGroup(group: Group): boolean {
+  if (group.label.startsWith(".")) return true;
+  return group.files.every((filePath) =>
+    filePath.split("/").slice(0, -1).some((segment) => segment.startsWith(".")),
+  );
+}
+
+function composeName(base: string, label: string, groups: Group[]): string {
+  const extra = groups.length > 1 ? ` +${groups.length - 1}` : "";
+  return `${base}: ${label}${extra}`;
+}
+
+function truncateName(name: string, limit = MAX_NAME_LENGTH): string {
+  if (name.length <= limit) return name;
+  const cut = name.slice(0, Math.max(1, limit - 1));
+  const separator = name.indexOf(": ");
+  const space = cut.lastIndexOf(" ");
+  const head = space > separator + 1 ? cut.slice(0, space) : cut;
+  return `${head.trimEnd()}…`;
+}
+
+function withSuffix(name: string, suffix: string): string {
+  return `${truncateName(name, MAX_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
+}
+
+export function assignNames(base: string, bins: { groups: Group[] }[]): string[] {
+  const used = new Set<string>();
+  const names: string[] = [];
+  for (const bin of bins) {
+    const candidates = labelCandidates(base, bin.groups);
+    let name = "";
+    for (const label of candidates) {
+      const candidate = truncateName(composeName(base, label, bin.groups));
+      if (!used.has(candidate)) {
+        name = candidate;
+        break;
+      }
+    }
+    if (!name) {
+      const label = candidates[0] ?? "files";
+      const raw = composeName(base, label, bin.groups);
+      let index = 2;
+      let candidate = withSuffix(raw, ` ${index}`);
+      while (used.has(candidate)) {
+        index += 1;
+        candidate = withSuffix(raw, ` ${index}`);
+      }
+      name = candidate;
+    }
+    used.add(name);
+    names.push(name);
+  }
+  return names;
 }
 
 function buildOwner(modules: Module[]): Map<string, string> {
@@ -172,12 +239,13 @@ export function splitModules(modules: Module[], edges: ImportEdge[]): { modules:
     }
     const base = module.name === "Other" ? "Code" : module.name;
     const bins = packGroups(groupFiles(module.files, cap), cap, adj);
-    for (const bin of bins) {
-      const name = binName(base, bin.groups);
+    const names = assignNames(base, bins);
+    bins.forEach((bin, index) => {
+      const name = names[index] ?? base;
       const id = uniqueId(kebab(name), usedIds);
       usedIds.add(id);
       out.push({ id, name, description: binDescription(bin.groups), files: bin.groups.flatMap((group) => group.files) });
-    }
+    });
   }
 
   return { modules: out, owner: buildOwner(out) };
