@@ -48,6 +48,8 @@ export function Player({
   const [events, setEvents] = useState<NexusEvent[]>(recorded);
   const reduced = useReducedMotion();
   const codeRef = useRef<HTMLDivElement>(null);
+  const transportRef = useRef<HTMLDivElement>(null);
+  const [transportHeight, setTransportHeight] = useState(128);
 
   const step = spec.steps[Math.min(stepIndex, total - 1)];
   const moduleName = useMemo(() => {
@@ -106,6 +108,16 @@ export function Player({
   }, [stepIndex, depth, voice, initial.autoplay]);
 
   useEffect(() => {
+    const el = transportRef.current;
+    if (!el) return;
+    const measure = () => setTransportHeight(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
@@ -146,45 +158,55 @@ export function Player({
         onMakeVideo={() => setVideo(true)}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-40 pt-3 lg:grid lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:overflow-hidden lg:px-4 lg:pb-4 lg:pt-4">
+      <main
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-[var(--tour-pad)] pt-3 lg:grid lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:overflow-hidden lg:px-4 lg:pb-4 lg:pt-4"
+        style={{ "--tour-pad": `${transportHeight + 16}px` } as React.CSSProperties}
+      >
         <div
           data-tour-map
-          className="h-[38vh] min-h-[220px] shrink-0 overflow-hidden rounded-2xl border border-border bg-surface lg:h-full lg:min-h-0"
+          className="h-[30svh] min-h-[190px] shrink-0 overflow-hidden rounded-2xl border border-border bg-surface lg:h-full lg:min-h-0"
         >
           <TourMap spec={spec} stepIndex={stepIndex} glowModuleId={glowModuleId} onOpenFile={openFile} />
         </div>
 
         <div className="flex min-w-0 shrink-0 flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-          <StepCard
-            moduleName={moduleName}
-            title={step.title}
-            narration={narration}
-            depth={depth}
-            stepIndex={stepIndex}
-            playing={playing}
-            beatMs={beatMs}
-            startedAt={startedAt}
-          />
-          <AskBox
-            owner={owner}
-            repo={repo}
-            stepId={step.id}
-            stepIndex={stepIndex}
-            depth={depth}
-            onRef={openRef}
-            onEvent={onAskEvent}
-          />
+          <div className="order-1 flex min-w-0 flex-col lg:order-none lg:contents">
+            <StepCard
+              moduleName={moduleName}
+              title={step.title}
+              narration={narration}
+              depth={depth}
+              stepIndex={stepIndex}
+              playing={playing}
+              beatMs={beatMs}
+              startedAt={startedAt}
+            />
+          </div>
+          <div className="order-3 flex min-w-0 flex-col lg:order-none lg:contents">
+            <AskBox
+              owner={owner}
+              repo={repo}
+              stepId={step.id}
+              stepIndex={stepIndex}
+              depth={depth}
+              onRef={openRef}
+              onEvent={onAskEvent}
+            />
+          </div>
           <div
             ref={codeRef}
             data-tour-code
-            className="flex h-[46vh] max-h-[50vh] min-h-0 min-w-0 lg:h-auto lg:max-h-none lg:min-h-[220px] lg:flex-1"
+            className="order-2 flex h-[52svh] min-h-0 min-w-0 lg:order-none lg:h-auto lg:min-h-[220px] lg:flex-1"
           >
             <CodePanel path={codePath} code={code[codePath]} lines={codeLines} />
           </div>
         </div>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-bg to-transparent px-3 pb-3 pt-2 lg:static lg:z-auto lg:bg-none lg:px-4 lg:pb-4 lg:pt-0">
+      <div
+        ref={transportRef}
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg px-3 pt-1 pb-[calc(env(safe-area-inset-bottom)+4px)] lg:static lg:z-auto lg:border-t-0 lg:bg-transparent lg:px-4 lg:pt-0 lg:pb-4"
+      >
         <Transport
           stepIndex={stepIndex}
           total={total}

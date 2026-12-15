@@ -30,7 +30,10 @@ export function StepCard({
 }: Props) {
   const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const paraRef = useRef<HTMLParagraphElement>(null);
   const [faded, setFaded] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [canExpand, setCanExpand] = useState(false);
   const progress = useBeatProgress(beatMs, startedAt, playing);
 
   const measure = useCallback(() => {
@@ -39,6 +42,26 @@ export function StepCard({
     const more = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
     setFaded(more);
   }, []);
+
+  const measureClamp = useCallback(() => {
+    const el = paraRef.current;
+    if (!el) return;
+    setCanExpand(el.scrollHeight - el.clientHeight > 2);
+  }, []);
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [stepIndex, depth, narration]);
+
+  useEffect(() => {
+    const el = paraRef.current;
+    if (!el) return;
+    if (expanded) return;
+    measureClamp();
+    const observer = new ResizeObserver(measureClamp);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded, measureClamp, narration, stepIndex, depth]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -80,12 +103,13 @@ export function StepCard({
         <h2 className="text-lg font-semibold tracking-tight text-text sm:text-xl">{title}</h2>
         <AnimatePresence mode="wait">
           <motion.p
+            ref={paraRef}
             key={`${stepIndex}-${depth}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduced ? 0 : 0.3, ease: "easeOut" }}
-            className="text-sm leading-relaxed text-muted"
+            className={`text-sm leading-relaxed text-muted ${expanded ? "" : "max-h-[8.125em] overflow-hidden lg:max-h-none"}`}
           >
             {reveal
               ? sentences.map((sentence, index) => (
@@ -101,6 +125,16 @@ export function StepCard({
               : narration}
           </motion.p>
         </AnimatePresence>
+        {canExpand || expanded ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+            className="-mt-1 self-start text-xs font-medium text-accent hover:text-accent-glow lg:hidden"
+          >
+            {expanded ? "Less" : "More"}
+          </button>
+        ) : null}
       </div>
 
       {faded ? (

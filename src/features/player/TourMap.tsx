@@ -22,10 +22,10 @@ const OVERVIEW_PADDING = "8%";
 const FOCUS_PADDING = "2%";
 const MIN_FOCUS_ZOOM = 0.95;
 const MAX_FOCUS_ZOOM = 1;
-const COMPACT_WIDTH = 560;
-const PHONE_NODE_FILL = 0.78;
-const PHONE_MIN_ZOOM = 0.8;
-const PHONE_MAX_ZOOM = 1.25;
+const NARROW_WIDTH = 640;
+const NARROW_MIN_ZOOM = 0.5;
+const NARROW_MAX_ZOOM = 0.75;
+const NARROW_PADDING = 0.05;
 
 type Props = {
   spec: TourSpec;
@@ -137,8 +137,6 @@ function useFocusCamera(stepIndex: number, spec: TourSpec, glowModuleId: string 
   const hasShownOverview = useRef(false);
   const fitView = useRef(instance.fitView);
   fitView.current = instance.fitView;
-  const setCenter = useRef(instance.setCenter);
-  setCenter.current = instance.setCenter;
   const getInternalNode = useRef(instance.getInternalNode);
   getInternalNode.current = instance.getInternalNode;
 
@@ -165,35 +163,27 @@ function useFocusCamera(stepIndex: number, spec: TourSpec, glowModuleId: string 
       return { id, x: node.internals.positionAbsolute.x, y: node.internals.positionAbsolute.y, width, height };
     };
 
-    const focusNode = () => {
-      const container = containerRef.current;
-      const box = boxOf(moduleId);
-      if (!container || !box) return;
-      const zoom = Math.min(PHONE_MAX_ZOOM, Math.max(PHONE_MIN_ZOOM, (container.clientWidth * PHONE_NODE_FILL) / box.width));
-      void setCenter.current(box.x + box.width / 2, box.y + box.height / 2, {
-        zoom,
-        duration: reduced ? 0 : FOCUS_DURATION_MS,
-      });
-    };
-
     const frameNeighborhood = () => {
       const container = containerRef.current;
       if (!container) return;
-      if (container.clientWidth < COMPACT_WIDTH) {
-        focusNode();
-        return;
-      }
       const boxes = new Map<string, NodeBox>();
       for (const id of [moduleId, ...neighborIds]) {
         const box = boxOf(id);
         if (box) boxes.set(id, box);
       }
-      const shown = visibleNeighborhood(moduleId, neighborIds, boxes, container.getBoundingClientRect(), MIN_FOCUS_ZOOM);
+      const narrow = container.clientWidth < NARROW_WIDTH;
+      const shown = visibleNeighborhood(
+        moduleId,
+        neighborIds,
+        boxes,
+        container.getBoundingClientRect(),
+        narrow ? NARROW_MIN_ZOOM : MIN_FOCUS_ZOOM,
+      );
       void fitView.current({
         nodes: (shown.length > 0 ? shown : [moduleId]).map((id) => ({ id })),
-        padding: FOCUS_PADDING,
-        minZoom: MIN_FOCUS_ZOOM,
-        maxZoom: MAX_FOCUS_ZOOM,
+        padding: narrow ? NARROW_PADDING : FOCUS_PADDING,
+        minZoom: narrow ? NARROW_MIN_ZOOM : MIN_FOCUS_ZOOM,
+        maxZoom: narrow ? NARROW_MAX_ZOOM : MAX_FOCUS_ZOOM,
         duration: reduced ? 0 : FOCUS_DURATION_MS,
       });
     };

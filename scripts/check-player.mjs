@@ -86,13 +86,69 @@ async function checkPhone(browser, step) {
     .boundingBox();
   const mapFits = Boolean(map && active) && active.x >= map.x - 1 && active.x + active.width <= map.x + map.width + 1;
   record(
-    `phone step ${step}: map is 38vh and shows current module`,
-    Boolean(map) && Math.abs(map.height - 844 * 0.38) < 12 && mapFits,
+    `phone step ${step}: map is 30svh and shows current module`,
+    Boolean(map) && Math.abs(map.height - 844 * 0.3) < 12 && mapFits,
     map ? `h=${Math.round(map.height)} node=${active ? Math.round(active.width) + "px" : "missing"}` : "map missing",
   );
 
   const noHScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   record(`phone step ${step}: no horizontal scroll`, noHScroll);
+
+  const makeVideo = page.locator('button[aria-label="Make video"]').first();
+  const videoBox = await makeVideo.boundingBox().catch(() => null);
+  const videoVisible =
+    (await makeVideo.isVisible().catch(() => false)) &&
+    Boolean(videoBox) &&
+    videoBox.x >= 0 &&
+    videoBox.x + videoBox.width <= 390 + 1 &&
+    videoBox.y >= 0;
+  record(
+    `phone step ${step}: Make video button is visible in the top bar`,
+    videoVisible,
+    videoBox ? `${Math.round(videoBox.width)}x${Math.round(videoBox.height)} at x=${Math.round(videoBox.x)}` : "missing",
+  );
+
+  const layout = await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const map = document.querySelector("[data-tour-map]")?.getBoundingClientRect();
+    const card = document.querySelector("[data-narration]")?.closest("section")?.getBoundingClientRect();
+    const panel = document.querySelector("[data-tour-code-panel]")?.getBoundingClientRect();
+    const ask = document.querySelector("[data-ask-box]")?.getBoundingClientRect();
+    const transport = document.querySelector("div.fixed.inset-x-0.bottom-0");
+    if (!main || !map || !card || !panel || !ask || !transport) return null;
+    const scrollTop = main.getBoundingClientRect().top;
+    const t = transport.getBoundingClientRect();
+    return {
+      order: map.top < card.top && card.top < panel.top && panel.top < ask.top,
+      panelOffset: panel.top - scrollTop,
+      transportHeight: t.height,
+      transportBg: getComputedStyle(transport).backgroundColor,
+      transportAlpha: getComputedStyle(transport).backgroundColor.startsWith("rgba")
+        ? Number.parseFloat(getComputedStyle(transport).backgroundColor.split(",")[3] ?? "0")
+        : 1,
+      transportPadBottom: getComputedStyle(transport).paddingBottom,
+    };
+  });
+  record(
+    `phone step ${step}: column order is map, step card, code, ask`,
+    Boolean(layout?.order),
+    layout ? `code top ${Math.round(layout.panelOffset)}px` : "layout missing",
+  );
+  record(
+    `phone step ${step}: code panel top is under 1.6 viewport heights`,
+    Boolean(layout) && layout.panelOffset < 844 * 1.6,
+    layout ? `${Math.round(layout.panelOffset)}px < ${Math.round(844 * 1.6)}px` : "missing",
+  );
+  record(
+    `phone step ${step}: transport is at most 112px tall with a solid background`,
+    Boolean(layout) && layout.transportHeight <= 112 && layout.transportAlpha === 1,
+    layout ? `${Math.round(layout.transportHeight)}px alpha ${layout.transportAlpha}` : "missing",
+  );
+  record(
+    `phone step ${step}: transport pads the safe area at the bottom`,
+    Boolean(layout) && layout.transportPadBottom !== "0px",
+    layout ? `padding ${layout.transportPadBottom}` : "missing",
+  );
 
   const center = await page.evaluate(() => {
     const map = document.querySelector("[data-tour-map]")?.getBoundingClientRect();
@@ -151,6 +207,20 @@ async function checkPhone(browser, step) {
     `phone step ${step}: transport bar does not cover content`,
     clear,
     cardBox ? "panel bottom cleared at page end" : "missing",
+  );
+
+  const askClear = await page.evaluate(() => {
+    const transport = document.querySelector("div.fixed.inset-x-0.bottom-0");
+    const ask = document.querySelector("[data-ask-box]");
+    if (!transport || !ask) return null;
+    const t = transport.getBoundingClientRect();
+    const a = ask.getBoundingClientRect();
+    return { askBottom: a.bottom, transportTop: t.top };
+  });
+  record(
+    `phone step ${step}: Ask box sits above the transport at page end`,
+    Boolean(askClear) && askClear.askBottom <= askClear.transportTop + 2,
+    askClear ? `ask ${Math.round(askClear.askBottom)} <= transport ${Math.round(askClear.transportTop)}` : "missing",
   );
 
   record(`phone step ${step}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
