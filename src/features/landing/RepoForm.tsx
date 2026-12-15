@@ -13,9 +13,15 @@ const EXAMPLES = [
 
 const HINT = "Accepts a URL, github.com/owner/repo, or owner/repo.";
 
-export function RepoForm() {
+export function RepoForm({
+  initialValue = "",
+  showExamples = true,
+}: {
+  initialValue?: string;
+  showExamples?: boolean;
+} = {}) {
   const router = useRouter();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
 
   function go(raw: string) {
@@ -92,7 +98,7 @@ export function RepoForm() {
         )}
       </p>
 
-      <div className="mt-4 flex flex-wrap items-center justify-start gap-2">
+      <div className={`mt-4 flex-wrap items-center justify-start gap-2 ${showExamples ? "flex" : "hidden"}`}>
         {EXAMPLES.map((example) => (
           <button
             key={example.label}
@@ -105,7 +111,7 @@ export function RepoForm() {
         ))}
       </div>
 
-      <p className="mt-2 text-sm text-tertiary">Ready-made tours open instantly.</p>
+      {showExamples ? <p className="mt-2 text-sm text-tertiary">Ready-made tours open instantly.</p> : null}
     </div>
   );
 }

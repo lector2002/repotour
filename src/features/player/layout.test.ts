@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { NODE_HEIGHT, NODE_WIDTH, visibleNeighborhood, zoomFor, type NodeBox } from "./layout";
+import {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  fitViewport,
+  layoutModules,
+  visibleNeighborhood,
+  zoomFor,
+  type NodeBox,
+} from "./layout";
 
 const viewport = { width: 807, height: 688 };
 
@@ -12,6 +20,53 @@ const boxes = new Map([
   ["near", box("near", 296)],
   ["far", box("far", 2000)],
 ]);
+
+describe("fitViewport", () => {
+  it("centers every box inside the frame with padding", () => {
+    const all = [box("a", 0), box("b", 400), { ...box("c", 0), y: 300 }];
+    const next = fitViewport(all, viewport, 0.08, 1);
+    expect(next).not.toBeNull();
+    if (!next) return;
+    const left = all[0]!.x * next.zoom + next.x;
+    const right = (all[1]!.x + NODE_WIDTH) * next.zoom + next.x;
+    expect(left).toBeGreaterThanOrEqual(viewport.width * 0.08 - 0.5);
+    expect(right).toBeLessThanOrEqual(viewport.width * 0.92 + 0.5);
+    expect(next.zoom).toBeLessThanOrEqual(1);
+  });
+
+  it("never zooms past the cap on a single node", () => {
+    const next = fitViewport([box("a", 0)], viewport, 0.08, 1);
+    expect(next?.zoom).toBe(1);
+  });
+
+  it("returns null without boxes", () => {
+    expect(fitViewport([], viewport)).toBeNull();
+  });
+});
+
+describe("layoutModules", () => {
+  it("keeps a 14-module map fittable at zoom 1 in the reference frame", () => {
+    const modules = Array.from({ length: 14 }, (_, index) => ({
+      id: `m${index}`,
+      name: `Module ${index}`,
+      description: "",
+      files: [],
+    }));
+    const edges = modules.slice(1).map((module, index) => ({
+      from: `m${index}`,
+      to: module.id,
+      kind: "import" as const,
+      weight: 1,
+    }));
+    const positions = layoutModules(modules, edges);
+    const placed = modules.map((module) => {
+      const position = positions.get(module.id) ?? { x: 0, y: 0 };
+      return { id: module.id, x: position.x, y: position.y, width: NODE_WIDTH, height: NODE_HEIGHT };
+    });
+    expect(placed).toHaveLength(14);
+    expect(fitViewport(placed, viewport, 0.08, 1)?.zoom).toBe(1);
+  });
+});
 
 describe("zoomFor", () => {
   it("fits a single node at 1 or more and shrinks with the span", () => {

@@ -6,187 +6,165 @@ import type { NexusEvent } from "@/contracts";
 import { computeTotals, elapsedMs, formatDuration, formatTokens, modelCounts } from "./totals";
 import { dedupeEvents } from "./events";
 
-const STAGE_CHIP: Record<NexusEvent["stage"], string> = {
-  ingest: "ingest",
-  file: "file",
-  architecture: "arch",
-  flows: "flows",
-  tour: "tour",
-  depth: "depth",
-  ask: "ask",
-};
+const FADE_MS = 0.16;
+const LABEL_MAX = 40;
 
-function StatusIcon({ status }: { status: NexusEvent["status"] }) {
-  if (status === "done") return <span className="text-success">✓</span>;
-  if (status === "running") return <span className="text-muted">◐</span>;
-  if (status === "retry") return <span className="text-muted">↻</span>;
-  return <span className="text-error">✕</span>;
+function middleTruncate(label: string): string {
+  if (label.length <= LABEL_MAX) return label;
+  const head = Math.ceil((LABEL_MAX - 1) * 0.4);
+  const tail = LABEL_MAX - 1 - head;
+  return `${label.slice(0, head)}…${label.slice(-tail)}`;
 }
 
-function EventMeta({ event }: { event: NexusEvent }) {
-  return (
-    <span className="flex shrink-0 items-center gap-2 pl-16 sm:pl-0">
-      <span className="w-36 shrink-0 truncate font-mono text-xs text-muted" title={event.model}>
-        {event.model ?? ""}
-      </span>
-      <span className="w-10 shrink-0 text-right font-mono text-xs text-muted">
-        {event.completionTokens ? `${formatTokens(event.completionTokens)}t` : ""}
-      </span>
-      <span className="w-14 shrink-0 text-right font-mono text-xs text-muted">
-        {event.ms !== undefined ? formatDuration(event.ms) : ""}
-      </span>
-    </span>
-  );
+function splitPath(label: string): { dir: string; base: string } {
+  const shown = middleTruncate(label);
+  const cut = shown.lastIndexOf("/");
+  if (cut < 0) return { dir: "", base: shown };
+  return { dir: shown.slice(0, cut + 1), base: shown.slice(cut + 1) };
 }
 
-function EventRow({ event }: { event: NexusEvent }) {
+function EventRow({
+  event,
+  dominant,
+  index,
+}: {
+  event: NexusEvent;
+  dominant: string | null;
+  index: number;
+}) {
+  const { dir, base } = splitPath(event.label);
+  const showModel = Boolean(event.model) && event.model !== dominant;
   return (
     <motion.li
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
+      transition={{ duration: FADE_MS, ease: "easeOut" }}
       data-nexus-event={event.stage}
       data-status={event.status}
       data-cached={event.cached ? "true" : undefined}
-      className="flex flex-col gap-1 rounded-lg bg-raised px-2.5 py-1.5 text-xs sm:flex-row sm:items-center sm:gap-2"
+      className="flex h-9 shrink-0 items-center gap-3"
     >
-      <span className="flex min-w-0 items-center gap-2 sm:flex-1">
-        <span className="w-14 shrink-0 rounded bg-surface px-1.5 py-0.5 text-center font-mono text-xs text-muted">
-          {STAGE_CHIP[event.stage] ?? event.stage}
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="w-4 shrink-0 font-mono text-xs text-tertiary">{String(index + 1).padStart(2, "0")}</span>
+        <span className="min-w-0 shrink truncate font-mono text-[13px] text-text" title={event.label}>
+          {dir ? <span className="text-tertiary">{dir}</span> : null}
+          {base}
         </span>
-        <span className="min-w-0 flex-1 truncate font-mono text-text" title={event.label}>
-          {event.label}
-        </span>
-        {event.cached ? (
-          <span className="shrink-0 rounded bg-surface px-1 py-0.5 font-mono text-xs text-accent">
-            cached
+        {showModel ? (
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-model-2" />
+            <span className="max-w-24 truncate font-mono">{event.model}</span>
           </span>
         ) : null}
-        <span className="w-4 shrink-0 text-right sm:hidden">
-          <StatusIcon status={event.status} />
-        </span>
+        {event.cached ? <span className="shrink-0 text-xs text-tertiary">cached</span> : null}
       </span>
-      <EventMeta event={event} />
-      <span className="hidden w-4 shrink-0 text-right sm:block">
-        <StatusIcon status={event.status} />
+      <span className="w-12 shrink-0 text-right font-mono text-xs tabular-nums whitespace-nowrap text-muted">
+        {event.completionTokens ? formatTokens(event.completionTokens) : ""}
+      </span>
+      <span className="w-14 shrink-0 text-right font-mono text-xs tabular-nums whitespace-nowrap text-muted">
+        {event.ms !== undefined ? formatDuration(event.ms) : ""}
       </span>
     </motion.li>
   );
 }
 
-function TotalsRow({ events, running }: { events: NexusEvent[]; running: boolean }) {
-  const totals = computeTotals(events);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [running]);
-
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {[
-        { label: "Calls", value: String(totals.calls) },
-        { label: "Tokens in", value: formatTokens(totals.promptTokens) },
-        { label: "Tokens out", value: formatTokens(totals.completionTokens) },
-        { label: "Wall time", value: formatDuration(elapsedMs(totals, now)) },
-      ].map((cell) => (
-        <div key={cell.label} className="rounded-lg bg-surface px-3 py-2 shadow-[inset_0_0_0_1px_var(--color-border)]">
-          <div className="font-mono text-base text-text">{cell.value}</div>
-          <div className="text-xs text-muted">{cell.label}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function RoutedToList({ events }: { events: NexusEvent[] }) {
+function ModelBar({ events }: { events: NexusEvent[] }) {
   const counts = modelCounts(events);
-  const max = counts[0]?.calls ?? 1;
-  if (counts.length === 0) {
-    return <p className="text-xs text-muted">No routed calls yet.</p>;
+  const total = counts.reduce((sum, entry) => sum + entry.calls, 0);
+  if (counts.length === 0 || total === 0) {
+    return <div aria-hidden className="h-1.5 w-full rounded-full bg-border" />;
   }
   return (
-    <ul className="flex flex-col gap-1.5">
-      {counts.map((entry) => (
+    <ul aria-label="Calls per model" className="flex flex-col gap-3">
+      <li aria-hidden className="flex h-1.5 w-full overflow-hidden rounded-full bg-border">
+        {counts.map((entry, index) => (
+          <span
+            key={entry.model}
+            style={{ width: `${(entry.calls / total) * 100}%` }}
+            className={index === 0 ? "bg-accent" : index === 1 ? "bg-model-2" : "bg-tertiary"}
+          />
+        ))}
+      </li>
+      {counts.map((entry, index) => (
         <li
           key={entry.model}
           data-model={entry.model}
           data-calls={entry.calls}
-          className="flex items-center gap-2 text-xs"
+          className="flex min-w-0 items-center gap-2 text-sm text-muted"
         >
-          <span className="w-44 shrink-0 truncate font-mono text-text" title={entry.model}>
+          <span
+            aria-hidden
+            className={`size-2 shrink-0 rounded-full ${
+              index === 0 ? "bg-accent" : index === 1 ? "bg-model-2" : "bg-tertiary"
+            }`}
+          />
+          <span className="min-w-0 truncate font-mono text-xs text-text" title={entry.model}>
             {entry.model}
           </span>
-          <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-lg bg-border">
-            <motion.span
-              className="block h-full rounded-lg bg-accent"
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.max(8, (entry.calls / max) * 100)}%` }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
-            />
-          </span>
-          <span className="w-8 shrink-0 text-right font-mono text-muted">{entry.calls}</span>
+          <span className="shrink-0 font-mono text-xs tabular-nums text-muted">{entry.calls}</span>
         </li>
       ))}
     </ul>
   );
 }
 
-export function NexusPanel({ events, running, error }: { events: NexusEvent[]; running: boolean; error: string | null }) {
+export function NexusPanel({
+  events,
+  running,
+}: {
+  events: NexusEvent[];
+  running: boolean;
+  error?: string | null;
+}) {
   const rows = dedupeEvents(events);
   const totals = computeTotals(rows);
+  const models = modelCounts(rows).length;
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  const seconds = (elapsedMs(totals, now) / 1000).toFixed(1);
+  const dominant = modelCounts(rows)[0]?.model ?? null;
+
   return (
     <section
       data-nexus-panel
       aria-label="Nexus live routing"
       className="panel flex flex-col gap-4 rounded-xl p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="flex items-center gap-2 font-display text-xl font-semibold tracking-[-0.02em] text-text">
-          {running ? (
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-accent" />
-            </span>
-          ) : (
-            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-border" />
-          )}
-          Nexus
-          <span className="text-sm font-normal text-muted">live routing</span>
-        </h2>
-        {totals.recorded ? (
-          <span className="rounded-full bg-raised px-2 py-0.5 font-mono text-xs text-warning shadow-[inset_0_0_0_1px_rgba(251,191,36,0.2)]">
-            recorded run
-          </span>
-        ) : null}
-        {error ? (
-          <div
-            role="alert"
-            className="flex w-full items-start gap-1.5 rounded-lg px-3 py-2 text-sm text-error shadow-[inset_0_0_0_1px_var(--color-error)]"
-          >
-            {error}
-          </div>
-        ) : null}
-      </div>
+      <h2 className="sr-only">Nexus routing</h2>
 
-      <p className="-mt-3 text-xs text-muted">Open models only, routed by Nexus Auto.</p>
-
-      <TotalsRow events={rows} running={running} />
+      {totals.recorded ? (
+        <p className="w-fit rounded-full px-2.5 py-0.5 text-xs text-warning shadow-[inset_0_0_0_1px_rgba(251,191,36,0.45)]">
+          Recorded run
+        </p>
+      ) : null}
 
       <div>
-        <h3 className="mb-2 text-sm font-medium text-muted">Routed to</h3>
-        <RoutedToList events={rows} />
+        <p className="font-display text-xl font-semibold tracking-[-0.02em] text-text">
+          {totals.calls} calls, {models} open models, {seconds} s
+        </p>
+        <p className="mt-1 text-sm text-muted">Open models only, routed by Nexus Auto.</p>
+        <p className="mt-2 flex flex-wrap gap-x-4 font-mono text-xs text-muted">
+          <span className="whitespace-nowrap">Tokens in {formatTokens(totals.promptTokens)}</span>
+          <span className="whitespace-nowrap">Tokens out {formatTokens(totals.completionTokens)}</span>
+        </p>
       </div>
 
-      <div>
-        <h3 className="mb-2 text-sm font-medium text-muted">Events</h3>
-        <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto pr-1">
-          {rows.map((event) => (
-            <EventRow key={event.id} event={event} />
+      <ModelBar events={rows} />
+
+      <div className="flex flex-col">
+        <h3 className="mb-1 text-xs text-tertiary">Calls</h3>
+        <ul className="flex max-h-[55vh] flex-col divide-y divide-border overflow-y-auto">
+          {rows.map((event, index) => (
+            <EventRow key={event.id} event={event} dominant={dominant} index={index} />
           ))}
         </ul>
-        {rows.length === 0 ? <p className="text-xs text-muted">Waiting for the first event…</p> : null}
+        {rows.length === 0 ? <p className="py-2 text-sm text-muted">Waiting for the first event…</p> : null}
       </div>
     </section>
   );

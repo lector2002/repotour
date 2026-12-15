@@ -1,0 +1,51 @@
+import type { NexusEvent, NexusStage } from "@/contracts";
+import type { AnalysisProgress } from "./types";
+
+export const STAGES = ["Read files", "Map modules", "Write the tour"] as const;
+
+const STAGE_OF_EVENT: Record<NexusStage, number> = {
+  ingest: 0,
+  file: 0,
+  architecture: 1,
+  flows: 1,
+  tour: 2,
+  depth: 2,
+  ask: 2,
+};
+
+const REPLAY_MESSAGE = "Replaying recorded run";
+const NARRATION_MESSAGE = "Writing narration at two depths";
+
+export function currentStage(
+  events: NexusEvent[],
+  progress: AnalysisProgress | null,
+  complete: boolean,
+): number {
+  if (complete) return STAGES.length;
+  if (progress?.message === NARRATION_MESSAGE) return 2;
+  let stage = 0;
+  for (const event of events) stage = Math.max(stage, STAGE_OF_EVENT[event.stage]);
+  return stage;
+}
+
+export function stageCounts(
+  stage: number,
+  progress: AnalysisProgress | null,
+  events: NexusEvent[],
+): { done: number; total: number } | null {
+  if (stage === 0 && progress && progress.total > 0 && progress.message !== REPLAY_MESSAGE) {
+    return { done: Math.min(progress.done, progress.total), total: progress.total };
+  }
+  if (stage === 2 && progress?.message === NARRATION_MESSAGE && progress.total > 0) {
+    const done = events.filter((event) => event.stage === "depth" && event.status === "done").length;
+    if (done === 0) return null;
+    return { done: Math.min(done, progress.total), total: progress.total };
+  }
+  return null;
+}
+
+export function fileCountOf(progress: AnalysisProgress | null): number | null {
+  if (!progress || progress.total <= 0) return null;
+  if (progress.message === REPLAY_MESSAGE || progress.message === NARRATION_MESSAGE) return null;
+  return progress.total;
+}

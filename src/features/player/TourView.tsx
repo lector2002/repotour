@@ -3,8 +3,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { AnalysisView } from "@/features/nexus/AnalysisView";
+import { ErrorIcon, StatusScreen } from "@/features/status/StatusScreen";
 import { fetchTour } from "./api";
 import { Player } from "./Player";
+import { TourSkeleton } from "./TourSkeleton";
 import type { TourPayload } from "./types";
 import type { PlayerUrlState } from "./urlState";
 
@@ -17,6 +19,18 @@ async function loadTour(owner: string, repo: string, attempts: number): Promise<
     if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 450));
   }
   return null;
+}
+
+function TryAgain() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.location.reload()}
+      className="flex h-11 items-center rounded-lg bg-accent px-5 text-base font-medium text-bg hover:bg-accent-glow"
+    >
+      Try again
+    </button>
+  );
 }
 
 export function TourView({
@@ -88,19 +102,25 @@ export function TourView({
         >
           <AnalysisView owner={owner} repo={repo} onDone={onAnalysisDone} hold={forceAnalysis} />
         </motion.div>
+      ) : phase === "loading" ? (
+        <motion.div key="loading" className="h-dvh">
+          <TourSkeleton owner={owner} repo={repo} />
+        </motion.div>
       ) : (
         <motion.div
-          key="status"
+          key="error"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-14 sm:px-6"
         >
-          <p className="font-mono text-xs text-muted">{owner}/{repo}</p>
-          <p className="text-sm text-text">
-            {phase === "error" ? "Could not load this tour. Try again." : "Loading the tour…"}
-          </p>
+          <StatusScreen
+            icon={<ErrorIcon />}
+            title="The tour could not load"
+            sentence="The stored tour could not be read. Reload to try again."
+          >
+            <TryAgain />
+          </StatusScreen>
         </motion.div>
       )}
     </AnimatePresence>

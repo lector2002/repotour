@@ -254,11 +254,11 @@ async function runRepo(browser, input) {
     async (file) => {
       const node = page.locator("[data-tour-map] .react-flow__node[data-id] [role='button']").first();
       await node.click({ timeout: 10_000 });
-      const toolbar = page.locator(".react-flow__node-toolbar").first();
-      await toolbar.waitFor({ state: "visible", timeout: 10_000 });
+      const popover = page.locator("[data-module-popover]").first();
+      await popover.waitFor({ state: "visible", timeout: 10_000 });
       await page.waitForTimeout(500);
       await shot(file);
-      const text = (await toolbar.textContent())?.trim() ?? "";
+      const text = (await popover.textContent())?.trim() ?? "";
       if (!text) throw new Error("The module popover is empty.");
       await page.locator("[data-tour-map] .react-flow__pane").click({ position: { x: 8, y: 8 } }).catch(() => undefined);
       return `${text.slice(0, 80)}`;

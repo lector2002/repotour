@@ -17,7 +17,7 @@ import { useNarration } from "./useNarration";
 import { useReducedMotion } from "./useReducedMotion";
 
 function narrationFor(step: TourStep, depth: Depth): string {
-  const direct = step.narration[depth];
+  const direct = step.narration?.[depth];
   if (direct?.trim()) return direct;
   return step.narration.developer || step.narration.beginner || step.narration.expert || "";
 }
@@ -154,6 +154,7 @@ export function Player({
         owner={owner}
         repo={repo}
         sha={spec.meta.sha}
+        calls={events.length}
         onOpenNexus={() => setDrawer(true)}
         onMakeVideo={() => setVideo(true)}
       />
@@ -162,15 +163,18 @@ export function Player({
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-[var(--tour-pad)] pt-3 lg:grid lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:overflow-hidden lg:px-4 lg:pb-4 lg:pt-4"
         style={{ "--tour-pad": `${transportHeight + 16}px` } as React.CSSProperties}
       >
-        <div
-          data-tour-map
-          className="h-[30svh] min-h-[190px] shrink-0 overflow-hidden rounded-xl bg-surface lg:h-full lg:min-h-0"
-        >
-          <TourMap spec={spec} stepIndex={stepIndex} glowModuleId={glowModuleId} onOpenFile={openFile} />
+        <div data-tour-map className="h-[30svh] min-h-[190px] shrink-0 overflow-hidden rounded-xl bg-surface lg:h-full lg:min-h-0">
+          <TourMap
+            spec={spec}
+            stepIndex={stepIndex}
+            glowModuleId={glowModuleId}
+            dockInset={transportHeight}
+            onOpenFile={openFile}
+          />
         </div>
 
-        <div className="flex min-w-0 shrink-0 flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-          <div className="order-1 flex min-w-0 flex-col lg:order-none lg:contents">
+        <div className="relative flex min-w-0 shrink-0 flex-col gap-3 lg:grid lg:h-full lg:min-h-0 lg:grid-rows-[minmax(0,42%)_auto_minmax(280px,1fr)] lg:gap-3 lg:overflow-hidden">
+          <div className="order-1 flex min-w-0 flex-col lg:order-none lg:min-h-0">
             <StepCard
               moduleName={moduleName}
               title={step.title}
@@ -180,9 +184,11 @@ export function Player({
               playing={playing}
               beatMs={beatMs}
               startedAt={startedAt}
+              onDepth={setDepth}
+              className="lg:max-h-full"
             />
           </div>
-          <div className="order-3 flex min-w-0 flex-col lg:order-none lg:contents">
+          <div className="order-3 flex min-w-0 flex-col lg:order-none">
             <AskBox
               owner={owner}
               repo={repo}
@@ -196,7 +202,7 @@ export function Player({
           <div
             ref={codeRef}
             data-tour-code
-            className="order-2 flex h-[52svh] min-h-0 min-w-0 lg:order-none lg:h-auto lg:min-h-[220px] lg:flex-1"
+            className="order-2 flex h-[52svh] min-h-0 min-w-0 lg:order-none lg:h-auto lg:min-h-[280px]"
           >
             <CodePanel path={codePath} code={code[codePath]} lines={codeLines} />
           </div>
@@ -214,26 +220,17 @@ export function Player({
           voice={voice}
           beatMs={beatMs}
           startedAt={startedAt}
-          depth={depth}
           onBack={back}
           onNext={next}
           onTogglePlay={() => setPlaying((value) => !value)}
           onToggleVoice={() => setVoice((value) => !value)}
           onJump={(index) => setStepIndex(index)}
-          onDepth={setDepth}
         />
       </div>
 
       <NexusDrawer open={drawer} events={events} onClose={() => setDrawer(false)} />
 
-      <VideoDialog
-        open={video}
-        owner={owner}
-        repo={repo}
-        spec={spec}
-        code={code}
-        onClose={() => setVideo(false)}
-      />
+      <VideoDialog open={video} owner={owner} repo={repo} spec={spec} code={code} onClose={() => setVideo(false)} />
     </div>
   );
 }

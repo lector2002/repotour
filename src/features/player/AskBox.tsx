@@ -33,7 +33,7 @@ export function RefChips({ refs, onRef }: { refs: AskRef[]; onRef: (ref: AskRef)
             data-ask-ref
             onClick={() => onRef(ref)}
             title={ref.why || ref.file}
-            className="max-w-full truncate rounded-full bg-raised px-2 py-0.5 font-mono text-xs text-muted hover:text-accent"
+            className="max-w-full truncate rounded-full bg-surface px-2 py-0.5 font-mono text-xs text-muted hover:text-accent"
           >
             {ref.file}:{ref.lines[0]}-{ref.lines[1]}
           </button>
@@ -66,6 +66,40 @@ function Shimmer() {
       </span>
       <span className="shrink-0 text-xs text-muted">Routing through Nexus...</span>
     </div>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+    </svg>
+  );
+}
+
+function MessageIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2.5 3.5h11v7h-6l-3.2 2.6v-2.6H2.5z" />
+    </svg>
   );
 }
 
@@ -106,9 +140,7 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
       const answer = await askQuestion({ owner, repo, stepId, question: text, depth }, controller.signal);
       if (controller.signal.aborted) return;
       if (answer.event) onEvent(answer.event);
-      setLog((prev) =>
-        [{ ...answer, id: `${Date.now()}`, question: text }, ...prev].slice(0, MAX_EXCHANGES),
-      );
+      setLog((prev) => [{ ...answer, id: `${Date.now()}`, question: text }, ...prev].slice(0, MAX_EXCHANGES));
       setQuestion("");
     } catch (caught) {
       if (controller.signal.aborted) return;
@@ -124,40 +156,63 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
     setBusy(false);
   }, []);
 
+  const pickRef = useCallback(
+    (ref: AskRef) => {
+      onRef(ref);
+      setOpen(false);
+    },
+    [onRef],
+  );
+
   return (
-    <section
-      data-ask-box
-      className="panel shrink-0 rounded-xl"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") close();
-      }}
-    >
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+    <div data-ask-box className="shrink-0">
+      <section className="panel shrink-0 overflow-hidden rounded-xl">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="flex items-center gap-1.5 text-xs font-medium text-muted hover:text-accent"
+          aria-controls="ask-sheet"
+          className="flex h-11 w-full items-center gap-2 px-4 text-left text-sm font-medium text-muted hover:text-accent"
         >
-          <span aria-hidden>?</span>
-          Ask about this
+          <MessageIcon />
+          <span className="flex-1">Ask about this step</span>
+          {log.length > 0 && !open ? <span className="font-mono text-xs text-tertiary">{log.length} asked</span> : null}
         </button>
-        {log.length > 0 && !open ? (
-          <span className="font-mono text-xs text-tertiary">{log.length} asked</span>
-        ) : null}
-      </div>
+      </section>
 
-      <AnimatePresence initial={false}>
+      <AnimatePresence>
         {open ? (
           <motion.div
-            key="ask"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            key="ask-sheet"
+            initial={{ opacity: 0, y: reduced ? 0 : 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduced ? 0 : 12 }}
             transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
+            className="fixed inset-x-3 bottom-[var(--tour-pad)] z-40 flex max-h-[70svh] min-h-[260px] flex-col lg:absolute lg:inset-x-0 lg:bottom-0 lg:top-[calc(42%+68px)] lg:z-20 lg:max-h-none lg:min-h-0"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") close();
+            }}
           >
-            <div className="flex flex-col gap-2 border-t border-border px-4 py-3">
+            <section
+              id="ask-sheet"
+              role="dialog"
+              aria-label="Ask about this step"
+              className="flex h-full min-h-0 flex-col gap-2 rounded-xl bg-raised p-4 shadow-overlay ring-1 ring-overlay-border"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display text-base font-semibold tracking-[-0.02em] text-text">Ask about this step</h3>
+                <button
+                  type="button"
+                  aria-label="Close ask"
+                  onClick={close}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:text-text"
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" className="h-3.5 w-3.5">
+                    <path d="m4 4 8 8M12 4l-8 8" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </div>
+
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -172,17 +227,17 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
                   placeholder={PLACEHOLDER}
                   maxLength={500}
                   aria-label="Ask a question about this step"
-                  className="min-w-0 flex-1 rounded-lg bg-raised px-3 py-1.5 text-sm text-text placeholder:text-muted focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus:outline-none"
                 />
                 <button
                   type="submit"
                   data-ask-send
                   disabled={busy || question.trim().length < 3}
                   aria-label="Send question"
-                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-bg disabled:cursor-not-allowed disabled:opacity-40"
+                  title="Send question"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-bg disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <span aria-hidden>↑</span>
-                  Send
+                  <ArrowIcon />
                 </button>
               </form>
 
@@ -193,40 +248,38 @@ export function AskBox({ owner, repo, stepId, stepIndex, depth, onRef, onEvent }
                 </p>
               ) : null}
 
-              {log.length > 0 ? (
-                <ul className="flex max-h-64 flex-col gap-3 overflow-y-auto pt-1 lg:max-h-56">
-                  {log.map((entry) => (
-                    <li key={entry.id} className="rounded-lg bg-raised px-3 py-2.5">
-                      <p className="mb-1.5 text-xs text-muted">“{entry.question}”</p>
-                      <p data-ask-answer className="text-sm leading-relaxed text-text">
-                        {parseInline(entry.answer).map((segment, index) => {
-                          if (segment.kind === "code") {
-                            return (
-                              <code key={index} className="rounded bg-raised px-1 font-mono text-[0.92em]">
-                                {segment.value}
-                              </code>
-                            );
-                          }
-                          if (segment.kind === "strong") {
-                            return (
-                              <strong key={index} className="font-semibold">
-                                {segment.value}
-                              </strong>
-                            );
-                          }
-                          return <span key={index}>{segment.value}</span>;
-                        })}
-                      </p>
-                      <RefChips refs={entry.refs} onRef={onRef} />
-                      <MetaLine event={entry.event} />
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
+              <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pt-1">
+                {log.map((entry) => (
+                  <li key={entry.id} className="rounded-lg bg-surface px-3 py-2.5">
+                    <p className="mb-1.5 text-xs text-muted">“{entry.question}”</p>
+                    <p data-ask-answer className="text-sm leading-relaxed text-text">
+                      {parseInline(entry.answer).map((segment, index) => {
+                        if (segment.kind === "code") {
+                          return (
+                            <code key={index} className="rounded bg-raised px-1 font-mono text-[0.92em]">
+                              {segment.value}
+                            </code>
+                          );
+                        }
+                        if (segment.kind === "strong") {
+                          return (
+                            <strong key={index} className="font-semibold">
+                              {segment.value}
+                            </strong>
+                          );
+                        }
+                        return <span key={index}>{segment.value}</span>;
+                      })}
+                    </p>
+                    <RefChips refs={entry.refs} onRef={pickRef} />
+                    <MetaLine event={entry.event} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </section>
+    </div>
   );
 }

@@ -3,8 +3,9 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseInline, segmentsText, splitInlineSentences, type InlineSegment } from "@/lib/inlineMarkdown";
+import { DepthControl } from "./DepthControl";
 import { sentenceShares } from "./narration";
-import { DEPTH_LABEL, type Depth } from "./types";
+import type { Depth } from "./types";
 import { useBeatProgress } from "./useBeatProgress";
 import { useReducedMotion } from "./useReducedMotion";
 
@@ -46,6 +47,8 @@ type Props = {
   playing: boolean;
   beatMs: number | null;
   startedAt: number | null;
+  onDepth: (depth: Depth) => void;
+  className?: string;
 };
 
 export function StepCard({
@@ -57,6 +60,8 @@ export function StepCard({
   playing,
   beatMs,
   startedAt,
+  onDepth,
+  className = "",
 }: Props) {
   const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -66,13 +71,7 @@ export function StepCard({
   const [canExpand, setCanExpand] = useState(false);
   const progress = useBeatProgress(beatMs, startedAt, playing);
 
-  const measure = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const more = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
-    setFaded(more);
-  }, []);
-
+  const measure = useFadeMeasure(scrollRef, setFaded);
   const measureClamp = useCallback(() => {
     const el = paraRef.current;
     if (!el) return;
@@ -116,22 +115,40 @@ export function StepCard({
       })
     : -1;
   const spoken = activeIndex === -1 ? sentences.length : activeIndex;
+  const numeral = String(stepIndex + 1).padStart(2, "0");
 
   return (
-    <section className="panel relative flex min-w-0 shrink-0 flex-col rounded-xl lg:max-h-[45%] lg:min-h-0">
+    <section className={`panel relative flex min-w-0 shrink-0 flex-col rounded-xl lg:h-full lg:min-h-0 ${className}`}>
+      <header className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2.5 sm:px-5 lg:flex-row lg:items-center lg:gap-3">
+        <div className="flex min-w-0 flex-1 items-baseline gap-3">
+          <span aria-hidden className="font-mono text-[28px] leading-none text-tertiary">
+            {numeral}
+          </span>
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <h2 className="font-display text-xl font-semibold leading-tight tracking-[-0.02em] text-text line-clamp-2">
+              {title}
+            </h2>
+            <span className="max-w-full truncate rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{moduleName}</span>
+          </div>
+        </div>
+        <DepthControl depth={depth} onChange={onDepth} />
+      </header>
+
       <div
         ref={scrollRef}
         data-narration
+        data-narration-fade={faded ? "true" : "false"}
         onScroll={measure}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-5"
+        className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 sm:p-5"
+        style={
+          faded
+            ? {
+                maskImage: "linear-gradient(#000 calc(100% - 24px), transparent)",
+                WebkitMaskImage: "linear-gradient(#000 calc(100% - 24px), transparent)",
+              }
+            : undefined
+        }
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="max-w-full truncate rounded-full bg-raised px-2.5 py-0.5 font-mono text-xs text-accent">
-            {moduleName}
-          </span>
-          <span className="font-mono text-xs text-muted">{DEPTH_LABEL[depth]}</span>
-        </div>
-        <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-text">{title}</h2>
         <AnimatePresence mode="wait">
           <motion.p
             ref={paraRef}
@@ -139,8 +156,8 @@ export function StepCard({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.3, ease: "easeOut" }}
-            className={`text-base leading-relaxed text-muted ${expanded ? "" : "max-h-[8.125em] overflow-hidden lg:max-h-none"}`}
+            transition={{ duration: reduced ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className={`shrink-0 text-base leading-relaxed text-muted ${expanded ? "" : "max-h-[8.125em] overflow-hidden lg:max-h-none"}`}
           >
             {reveal
               ? sentenceSegments.map((segments, index) => (
@@ -166,14 +183,14 @@ export function StepCard({
           </button>
         ) : null}
       </div>
-
-      {faded ? (
-        <div
-          aria-hidden
-          data-narration-fade
-          className="pointer-events-none absolute inset-x-px bottom-px hidden h-7 rounded-b-2xl bg-gradient-to-t from-surface via-surface/55 to-transparent lg:block"
-        />
-      ) : null}
     </section>
   );
+}
+
+function useFadeMeasure(ref: React.RefObject<HTMLDivElement | null>, setFaded: (value: boolean) => void) {
+  return useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setFaded(el.scrollHeight - el.clientHeight - el.scrollTop > 2);
+  }, [ref, setFaded]);
 }

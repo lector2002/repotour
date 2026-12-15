@@ -382,6 +382,131 @@ async function checkAsk(browser, step) {
   await page.close();
 }
 
+async function checkMapFits(browser, step) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=${step}`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const fit = await page.evaluate(() => {
+    const map = document.querySelector("[data-tour-map]")?.getBoundingClientRect();
+    if (!map) return null;
+    const nodes = [...document.querySelectorAll("[data-tour-map] .react-flow__node")].map((node) => {
+      const box = node.getBoundingClientRect();
+      return {
+        id: node.getAttribute("data-id") ?? "",
+        outside:
+          box.left < map.left - 1 ||
+          box.top < map.top - 1 ||
+          box.right > map.right + 1 ||
+          box.bottom > map.bottom + 1,
+      };
+    });
+    const attribution = document.querySelector(".react-flow__attribution")?.getBoundingClientRect() ?? null;
+    const overlap = attribution
+      ? [...document.querySelectorAll("[data-tour-map] .react-flow__node")].some((node) => {
+          const box = node.getBoundingClientRect();
+          return (
+            attribution.left < box.right &&
+            attribution.right > box.left &&
+            attribution.top < box.bottom &&
+            attribution.bottom > box.top
+          );
+        })
+      : false;
+    return { total: nodes.length, outside: nodes.filter((node) => node.outside).map((node) => node.id), overlap };
+  });
+
+  record(
+    `map step ${step}: every module is inside the map frame`,
+    Boolean(fit) && fit.total > 0 && fit.outside.length === 0,
+    fit ? `${fit.total - fit.outside.length}/${fit.total} inside${fit.outside.length ? ` (out: ${fit.outside.join(", ")})` : ""}` : "map missing",
+  );
+  record(
+    `map step ${step}: attribution does not cover a module`,
+    Boolean(fit) && !fit.overlap,
+    fit ? (fit.overlap ? "overlap" : "clear") : "map missing",
+  );
+
+  record(`map step ${step}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
+async function popoverInside(page) {
+  return page.evaluate(() => {
+    const popover = document.querySelector("[data-module-popover]");
+    if (!popover) return null;
+    const box = popover.getBoundingClientRect();
+    return {
+      visible: box.width > 0 && box.height > 0 && getComputedStyle(popover).visibility !== "hidden",
+      inside:
+        box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth + 1 && box.bottom <= window.innerHeight + 1,
+      box: `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}`,
+    };
+  });
+}
+
+async function checkPopover(browser, viewport, label) {
+  const page = await browser.newPage({ viewport });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=6`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  await page.locator("[data-tour-map] .react-flow__node[data-id] [data-active='true']").first().click();
+  const result = await page
+    .locator("[data-module-popover]")
+    .first()
+    .waitFor({ state: "visible", timeout: 5000 })
+    .then(() => popoverInside(page))
+    .catch(() => null);
+
+  record(
+    `${label}: module popover is visible and inside the viewport`,
+    Boolean(result?.visible && result?.inside),
+    result ? result.box : "popover missing",
+  );
+
+  record(`${label}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
+async function checkNarrationMarkup(browser) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express?step=6&depth=expert`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const markup = await page.evaluate(() => {
+    const narration = document.querySelector("[data-narration]");
+    if (!narration) return null;
+    return { text: narration.textContent ?? "", codes: narration.querySelectorAll("code").length };
+  });
+  record(
+    "narration expert: no raw backticks and inline code is rendered",
+    Boolean(markup) && !markup.text.includes("`") && markup.codes > 0,
+    markup ? `${markup.codes} code elements, backticks ${(markup.text.match(/`/g) ?? []).length}` : "narration missing",
+  );
+
+  await page.locator("[data-ask-box] button", { hasText: "Ask about this" }).first().click();
+  await page.waitForTimeout(400);
+  const codeHeight = await page
+    .locator("[data-tour-code]")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().height)
+    .catch(() => 0);
+  record(
+    "ask open: the code panel keeps at least 280px",
+    codeHeight >= 280,
+    `${Math.round(codeHeight)}px`,
+  );
+
+  record("narration expert: no page errors", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 const browser = await chromium.launch();
 try {
   await checkDesktop(browser, 1);
@@ -391,6 +516,12 @@ try {
   await checkNarration(browser);
   await checkCamera(browser);
   await checkAsk(browser, 3);
+  await checkMapFits(browser, 1);
+  await checkMapFits(browser, 6);
+  await checkMapFits(browser, 13);
+  await checkPopover(browser, DESKTOP, "popover desktop");
+  await checkPopover(browser, PHONE, "popover phone");
+  await checkNarrationMarkup(browser);
 } finally {
   await browser.close();
 }

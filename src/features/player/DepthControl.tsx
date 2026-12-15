@@ -10,11 +10,11 @@ export function DepthControl({ depth, onChange }: { depth: Depth; onChange: (nex
     <div
       role="radiogroup"
       aria-label="Narration depth"
-      className="relative grid grid-cols-3 rounded-full bg-raised p-0.5 shadow-[inset_0_0_0_1px_var(--color-border)]"
+      className="relative grid shrink-0 grid-cols-3 rounded-lg bg-raised p-0.5 shadow-[inset_0_0_0_1px_var(--color-border)]"
     >
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-0.5 left-0.5 rounded-full bg-accent/15 ring-1 ring-accent/50"
+        className="pointer-events-none absolute inset-y-0.5 left-0.5 rounded-md bg-accent/15 ring-1 ring-accent/50"
         style={{
           width: "calc((100% - 4px) / 3)",
           transform: `translateX(${index * 100}%)`,
@@ -28,7 +28,7 @@ export function DepthControl({ depth, onChange }: { depth: Depth; onChange: (nex
           role="radio"
           aria-checked={option === depth}
           onClick={() => onChange(option)}
-          className={`relative z-10 rounded-full px-2 py-1 text-xs font-medium ${
+          className={`relative z-10 flex h-11 items-center justify-center rounded-md px-2.5 text-sm font-medium lg:h-8 ${
             option === depth ? "text-accent" : "text-muted hover:text-text"
           }`}
         >

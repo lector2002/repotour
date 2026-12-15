@@ -1,18 +1,132 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
-import { NexusPanel } from "@/features/nexus/NexusPanel";
-import { ProgressBar } from "@/features/nexus/ProgressBar";
-import { useAnalysis } from "@/features/nexus/useAnalysis";
+import { useEffect, useState } from "react";
+import type { AnalysisErrorKind, NexusEvent } from "@/contracts";
+import { ErrorIcon, StatusScreen } from "@/features/status/StatusScreen";
+import { NexusPanel } from "./NexusPanel";
+import { StageRail } from "./ProgressBar";
+import { fileCountOf } from "./stages";
+import { useAnalysis } from "./useAnalysis";
 
-const STATUS_LABEL: Record<string, string> = {
-  idle: "Starting",
-  running: "Analyzing",
-  reconnecting: "Reconnecting…",
-  done: "Analysis complete",
-  error: "Analysis stopped",
+function TryAgain() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.location.reload()}
+      className="flex h-11 items-center rounded-lg bg-accent px-5 text-sm font-medium text-bg hover:bg-accent-glow"
+    >
+      Try again
+    </button>
+  );
+}
+
+function Disclosure({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="w-full">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex min-h-9 items-center text-sm font-medium text-muted hover:text-text"
+      >
+        {open ? "Hide the Nexus calls so far" : "Show the Nexus calls so far"}
+      </button>
+      {open ? <div className="w-full max-w-[720px]">{children}</div> : null}
+    </div>
+  );
+}
+
+type ErrorContent = {
+  title: string;
+  sentence: React.ReactNode;
+  toursFirst: boolean;
+  tryAgain: boolean;
 };
+
+const ERROR_COPY: Record<AnalysisErrorKind, (message: string) => ErrorContent> = {
+  "not-found": () => ({
+    title: "We could not open this repo",
+    sentence: "It may be private, renamed, or misspelled. RepoTour reads public GitHub repos.",
+    toursFirst: false,
+    tryAgain: false,
+  }),
+  cap: (message) => ({
+    title: "Nexus is at its usage limit",
+    sentence: <>{message} The ready-made tours below play now.</>,
+    toursFirst: true,
+    tryAgain: false,
+  }),
+  "too-large": () => ({
+    title: "This repo is too large to tour",
+    sentence: "RepoTour reads repos up to 60 MB. Try a smaller one or a ready-made tour.",
+    toursFirst: false,
+    tryAgain: false,
+  }),
+  empty: (message) => ({
+    title: "Nothing to tour here",
+    sentence: message,
+    toursFirst: false,
+    tryAgain: false,
+  }),
+  github: (message) => ({
+    title: "The analysis stopped",
+    sentence: message,
+    toursFirst: false,
+    tryAgain: true,
+  }),
+  network: (message) => ({
+    title: "The analysis stopped",
+    sentence: message,
+    toursFirst: false,
+    tryAgain: true,
+  }),
+  other: (message) => ({
+    title: "The analysis stopped",
+    sentence: message,
+    toursFirst: false,
+    tryAgain: true,
+  }),
+};
+
+function AnalysisError({
+  owner,
+  repo,
+  content,
+  events,
+  calls,
+}: {
+  owner: string;
+  repo: string;
+  content: ErrorContent;
+  events: NexusEvent[];
+  calls: number;
+}) {
+  return (
+    <div data-analysis-status="error" className="flex min-h-dvh flex-col">
+      <StatusScreen
+        icon={<ErrorIcon />}
+        title={content.title}
+        sentence={
+          <>
+            {content.sentence}
+            {calls === 0 ? " Nothing was spent." : null}
+          </>
+        }
+        formValue={`${owner}/${repo}`}
+        toursFirst={content.toursFirst}
+      >
+        {content.tryAgain ? <TryAgain /> : null}
+        {events.length > 0 ? (
+          <Disclosure>
+            <NexusPanel events={events} running={false} />
+          </Disclosure>
+        ) : null}
+      </StatusScreen>
+    </div>
+  );
+}
 
 export function AnalysisView({
   owner,
@@ -25,38 +139,58 @@ export function AnalysisView({
   onDone?: () => void;
   hold?: boolean;
 }) {
-  const { events, progress, status, error } = useAnalysis(owner, repo);
+  const { events, progress, status, error, errorKind } = useAnalysis(owner, repo);
   const running = status === "idle" || status === "running" || status === "reconnecting";
 
   useEffect(() => {
     if (status === "done" && !hold) onDone?.();
   }, [status, hold, onDone]);
 
+  if (status === "error" && error) {
+    const content = (ERROR_COPY[errorKind ?? "other"] ?? ERROR_COPY.other)(error);
+    const calls = events.filter((event) => event.stage !== "ingest").length;
+    return <AnalysisError owner={owner} repo={repo} content={content} events={events} calls={calls} />;
+  }
+
+  const recorded = events.some((event) => event.recorded);
+  const files = fileCountOf(progress);
+  const reconnecting = status === "reconnecting";
+
   return (
     <div
       data-analysis-status={status}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14"
+      className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14"
     >
       <header className="flex flex-col gap-2">
-        <Link href="/" className="w-fit font-mono text-xs text-muted hover:text-accent">
-          ← RepoTour
+        <Link href="/" className="w-fit text-sm text-muted hover:text-accent">
+          RepoTour
         </Link>
-        <h1 className="break-all font-display text-2xl font-semibold tracking-[-0.02em] text-text sm:text-3xl">
+        <h1 className="break-all font-mono text-[28px] leading-tight text-text">
           {owner}/{repo}
         </h1>
-        <p className="text-sm text-muted">
-          {STATUS_LABEL[status]}
-          {running ? " · reading files and routing small calls through Nexus" : null}
+        <p
+          aria-live={reconnecting ? "polite" : undefined}
+          className={`text-base ${reconnecting ? "text-warning" : "text-muted"}`}
+        >
+          {reconnecting
+            ? "Connection dropped. Reconnecting…"
+            : recorded
+              ? "Replaying the recorded Nexus run for this repo. Every call below really happened."
+              : files !== null
+                ? `Reading ${files} files with open models through Nexus. Most repos take about a minute.`
+                : "Fetching the repo from GitHub."}
         </p>
       </header>
 
-      <ProgressBar progress={progress} complete={status === "done"} />
-      <NexusPanel events={events} running={running} error={error} />
+      <StageRail progress={progress} events={events} complete={status === "done"} />
+
+      <NexusPanel events={events} running={running} />
+
       {hold && status === "done" ? (
         <button
           type="button"
           onClick={() => onDone?.()}
-          className="h-11 w-fit rounded-xl border border-accent/40 bg-accent px-5 text-sm font-medium text-bg hover:bg-accent-glow"
+          className="flex h-11 w-fit items-center rounded-lg bg-accent px-5 text-base font-medium text-bg hover:bg-accent-glow"
         >
           Open the tour
         </button>
