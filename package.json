@@ -1,34 +1,35 @@
 {
-    "name":  "repotour",
-    "version":  "0.1.0",
-    "private":  true,
-    "scripts":  {
-                    "dev":  "next dev",
-                    "build":  "next build",
-                    "start":  "next start",
-                    "test":  "vitest run",
-                    "typecheck":  "tsc --noEmit"
-                },
-    "dependencies":  {
-                         "@dagrejs/dagre":  "^3.1.5",
-                         "@xyflow/react":  "^13.1.0",
-                         "motion":  "^15.0.2",
-                         "next":  "^16.5.1",
-                         "openai":  "^7.74.1",
-                         "react":  "^19.3.1",
-                         "react-dom":  "^19.3.1",
-                         "shiki":  "^4.6.1",
-                         "tar":  "^8.1.8",
-                         "zod":  "^4.6.7"
-                     },
-    "devDependencies":  {
-                            "@tailwindcss/postcss":  "^4.3.5",
-                            "@types/node":  "^26.6.12",
-                            "@types/react":  "^19.3.4",
-                            "@types/react-dom":  "^19.3.0",
-                            "postcss":  "^8.5.35",
-                            "tailwindcss":  "^4.3.5",
-                            "typescript":  "^7.0.2",
-                            "vitest":  "^5.1.2"
-                        }
+    "name": "repotour",
+    "version": "0.1.0",
+    "private": true,
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "test": "vitest run",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@dagrejs/dagre": "^3.1.5",
+        "@xyflow/react": "^13.1.0",
+        "motion": "^15.0.2",
+        "next": "^16.5.1",
+        "openai": "^7.74.1",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "shiki": "^4.6.1",
+        "tar": "^8.1.8",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@tailwindcss/postcss": "^4.3.5",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "postcss": "^8.5.35",
+        "tailwindcss": "^4.3.5",
+        "tsx": "^4.23.16",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2"
+    }
 }

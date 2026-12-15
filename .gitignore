@@ -8,3 +8,4 @@ cache/
 output/card*.html
 output/card*.png
 output/needs-you.html
+tsconfig.tsbuildinfo
