@@ -63,6 +63,34 @@
   .tour-node-glow {
     animation: tour-pulse 2.6s ease-in-out infinite;
   }
+
+  .landing-rise {
+    animation: landing-rise 360ms var(--ease-calm) both;
+  }
+
+  .preview-fill {
+    animation: preview-fill 3.2s linear both;
+  }
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes preview-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes tour-pulse {
@@ -81,6 +109,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tour-node-glow {
+    animation: none;
+  }
+  .landing-rise,
+  .preview-fill {
     animation: none;
   }
   .react-flow__edge.animated path {

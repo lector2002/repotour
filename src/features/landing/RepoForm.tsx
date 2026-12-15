@@ -5,11 +5,10 @@ import { useState, type FormEvent } from "react";
 import { parseRepoInput } from "@/lib/repoRef";
 
 const EXAMPLES = [
-  { label: "expressjs/express", input: "expressjs/express" },
-  { label: "pallets/flask", input: "pallets/flask" },
-  { label: "psf/requests", input: "psf/requests" },
-  { label: "sindresorhus/ky", input: "sindresorhus/ky" },
-  { label: "RepoTour itself", input: "local/self" },
+  { label: "express", input: "expressjs/express" },
+  { label: "fastapi", input: "fastapi/fastapi" },
+  { label: "flask", input: "pallets/flask" },
+  { label: "RepoTour", input: "local/self" },
 ];
 
 export function RepoForm() {
@@ -59,7 +58,7 @@ export function RepoForm() {
         </button>
       </form>
 
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
+      <div className="mt-4 flex flex-wrap justify-start gap-2">
         {EXAMPLES.map((example) => (
           <button
             key={example.label}
@@ -74,7 +73,7 @@ export function RepoForm() {
 
       <p
         aria-live="polite"
-        className={`mt-3 min-h-5 text-center text-xs ${error ? "text-accent" : "text-muted"}`}
+        className={`mt-3 min-h-5 text-left text-xs ${error ? "text-accent" : "text-muted"}`}
       >
         {error ?? "Accepts a URL, github.com/owner/repo, or owner/repo."}
       </p>
