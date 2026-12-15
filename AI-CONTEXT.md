@@ -8,7 +8,7 @@
 RepoTour: paste any public GitHub repo and get an interactive, narrated guided tour (architecture map, highlighted real code, depth slider, Ask, explainer video). Fireworks Ultra-fast Buildathon, Indie track. Deadline 2026-12-21 07:59 UTC.
 
 ## Current State
-Prototype under construction. Code is written by Factory Droid on Nexus; Claude Code plans, reviews, tests and commits. Log: `output/droid-log.md`.
+Working end to end on 5 repos (e2e 13/13 each, real Nexus). Polish phase. Code is written by Factory Droid on Nexus; Claude Code plans, reviews, tests and commits. Log: `output/droid-log.md`.
 
 ## Feature Map
 - Landing > repo input - `src/app/page.tsx`
@@ -35,3 +35,9 @@ Prototype under construction. Code is written by Factory Droid on Nexus; Claude 
 ## Avoid
 - Never read or print `.env.local`. No GitHub remote, no push without the owner's yes.
 - No code copied from earlier projects (buildathon rule).
+
+## Last Session
+- Done 2026-12-15: milestones 1-4 (ingest + per-file analysis, tour spec, player + Ask, video export); e2e proof in `output/proof/<owner>__<repo>/`.
+- Pending: polish (Dec 18-19), README final pass, owner decides on publishing (no remote yet).
+- Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC).
+- Demo: `npm run build && npm start` + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off`.
