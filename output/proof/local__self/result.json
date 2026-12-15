@@ -1,14 +1,14 @@
 {
   "repo": "local/self",
   "baseUrl": "http://localhost:4000",
-  "startedAt": "2026-12-15T09:57:51.952Z",
+  "startedAt": "2026-12-15T10:23:22.101Z",
   "steps": [
     {
       "step": 1,
       "name": "landing-url-typed",
       "file": "01-landing-url-typed.png",
       "pass": true,
-      "ms": 324,
+      "ms": 480,
       "detail": "typed local/self"
     },
     {
@@ -16,110 +16,119 @@
       "name": "analysis-nexus-streaming",
       "file": "02-analysis-nexus-streaming.png",
       "pass": true,
-      "ms": 35268,
-      "detail": "13 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3-flash"
+      "ms": 6533,
+      "detail": "7 events visible, models: glm-5p3-flash, deepseek-v4p1-flash-1017-ultrafast"
     },
     {
       "step": 3,
       "name": "analysis-finished",
       "file": "03-analysis-finished.png",
-      "pass": false,
-      "ms": 900022,
-      "detail": "locator.waitFor: Timeout 900000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 60738,
+      "detail": "player ready via button with 9 modules"
     },
     {
       "step": 4,
       "name": "player-step-1",
       "file": "04-player-step-1.png",
-      "pass": false,
-      "ms": 30001,
-      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 1042,
+      "detail": "Step 1 / 14"
     },
     {
       "step": 5,
       "name": "player-next-twice",
       "file": "05-player-next-twice.png",
-      "pass": false,
-      "ms": 30012,
-      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 2418,
+      "detail": "Step 3 / 14"
     },
     {
       "step": 6,
       "name": "depth-beginner",
       "file": "06-depth-beginner.png",
-      "pass": false,
-      "ms": 30005,
-      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 1075,
+      "detail": "Beginner narration selected"
     },
     {
       "step": 7,
       "name": "depth-expert",
       "file": "07-depth-expert.png",
-      "pass": false,
-      "ms": 30003,
-      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 1080,
+      "detail": "Expert narration selected"
     },
     {
       "step": 8,
       "name": "module-popover",
       "file": "08-module-popover.png",
-      "pass": false,
-      "ms": 10004,
-      "detail": "locator.click: Timeout 10000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 732,
+      "detail": "Next.js app shell, streaming API endpoints for analysis, tour and ask, the tour "
     },
     {
       "step": 9,
       "name": "ask-with-refs",
       "file": "09-ask-with-refs.png",
-      "pass": false,
-      "ms": 30013,
-      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 3149,
+      "detail": "1 refs, answer 651 chars"
     },
     {
       "step": 10,
       "name": "nexus-drawer",
       "file": "10-nexus-drawer.png",
-      "pass": false,
-      "ms": 30015,
-      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 1311,
+      "detail": "deepseek-v4p1-flash-1017-ultrafast: 15, glm-5p3-flash: 5, glm-5p3: 1"
     },
     {
       "step": 11,
       "name": "video-rendering",
       "file": "11-video-rendering.png",
-      "pass": false,
-      "ms": 30003,
-      "detail": "locator.click: Timeout 30000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 3845,
+      "detail": "recording phase visible"
     },
     {
       "step": 12,
       "name": "video-done",
       "file": "12-video-done.png",
-      "pass": false,
-      "ms": 300010,
-      "detail": "locator.waitFor: Timeout 300000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 89018,
+      "detail": "video/mp4 3.9 MB 90 s"
     },
     {
       "step": 13,
       "name": "phone-player",
       "file": "13-phone-player.png",
       "pass": true,
-      "ms": 2828,
+      "ms": 2810,
       "detail": "390x844, Step 1 / 14"
     }
   ],
   "modelCounts": [
     {
       "model": "deepseek-v4p1-flash-1017-ultrafast",
-      "calls": 7
+      "calls": 15
     },
     {
       "model": "glm-5p3-flash",
-      "calls": 2
+      "calls": 5
+    },
+    {
+      "model": "glm-5p3",
+      "calls": 1
     }
   ],
-  "video": null,
-  "finishedAt": "2026-12-15T10:22:10.879Z",
-  "elapsedMs": 1458927,
+  "video": {
+    "file": "tour.mp4",
+    "mime": "video/mp4",
+    "size": 3850585,
+    "durationMs": 90000
+  },
+  "finishedAt": "2026-12-15T10:26:16.435Z",
+  "elapsedMs": 174334,
   "pageErrors": []
 }

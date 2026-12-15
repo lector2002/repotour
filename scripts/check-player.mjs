@@ -157,6 +157,54 @@ async function checkPhone(browser, step) {
   await page.close();
 }
 
+async function checkNarration(browser) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/psf/requests?step=3&depth=expert`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const narration = page.locator("[data-narration]").first();
+  const present = await narration.count();
+  const read = await narration.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    overflowY: getComputedStyle(el).overflowY,
+    tail: el.querySelector("p")?.textContent?.trim().slice(-40) ?? "",
+  })).catch(() => null);
+
+  const scrollable = Boolean(read && /auto|scroll/.test(read.overflowY));
+  const reachable = Boolean(read && (read.scrollHeight <= read.clientHeight + 2 || scrollable));
+  record(
+    "narration: step card keeps the whole text reachable",
+    present > 0 && reachable,
+    read ? `${read.scrollHeight}/${read.clientHeight}px ${read.overflowY}` : "narration missing",
+  );
+
+  let tailVisible = false;
+  if (present > 0) {
+    await narration.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await page.waitForTimeout(300);
+    tailVisible = await narration.evaluate((el) => {
+      const para = el.querySelector("p");
+      if (!para) return false;
+      const box = el.getBoundingClientRect();
+      const last = para.getBoundingClientRect();
+      return last.bottom <= box.bottom + 1 && last.bottom > box.top;
+    });
+  }
+  record(
+    "narration: the last sentence can be scrolled into view",
+    tailVisible,
+    read ? `ends "${read.tail}"` : "narration missing",
+  );
+
+  record("narration: no page errors", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 async function checkAsk(browser, step) {
   const page = await browser.newPage({ viewport: DESKTOP });
   const errors = [];
@@ -219,6 +267,7 @@ try {
   await checkDesktop(browser, 3);
   await checkPhone(browser, 1);
   await checkPhone(browser, 3);
+  await checkNarration(browser);
   await checkAsk(browser, 3);
 } finally {
   await browser.close();

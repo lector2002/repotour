@@ -145,7 +145,7 @@ export function Player({
           <TourMap spec={spec} stepIndex={stepIndex} glowModuleId={glowModuleId} onOpenFile={openFile} />
         </div>
 
-        <div className="flex min-w-0 shrink-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+        <div className="flex min-w-0 shrink-0 flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <StepCard
             moduleName={moduleName}
             title={step.title}
