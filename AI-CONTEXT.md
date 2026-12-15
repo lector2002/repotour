@@ -1,6 +1,6 @@
 # AI Context
 
-> Updated: 2026-12-15
+> Updated: 2026-12-16
 > Level: Small
 > Status: active
 
@@ -24,7 +24,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 
 ## Commands
 - Run: `npm run dev`
-- Test: `npm test`, `npm run typecheck`
+- Test: `npm test`, `npm run typecheck`; browser checks `BASE_URL=... node scripts/check-player.mjs` and `node scripts/check-states.mjs`; e2e `node scripts/e2e.mjs expressjs/express local/self`
 
 ## Decisions
 - 2026-12-15: HEAD sha from `github.com/<o>/<r>.git/info/refs` (no token, no API rate limit); tarball from codeload by sha.
@@ -52,6 +52,7 @@ One direction for every screen (landing, analysis, status, 404, player, drawer, 
 ## Last Session
 - Done 2026-12-15: milestones 1-4 (ingest + per-file analysis, tour spec, player + Ask, video export); e2e proof in `output/proof/<owner>__<repo>/`.
 - Done 2026-12-15 round 2: polish items 1-5, e2e express + local/self 13/13, proof in `output/proof/polish/`.
-- Pending: video polish ideas, more repos.
+- Done 2026-12-16 round 3: bug hunt (`output/bugs.md`, 17 bugs, all fixed) and the "Annotated source" redesign on every screen (R3-1 to R3-6), independent review before and after (`output/round3/review-*.md`), checks: `scripts/check-player.mjs`, `scripts/check-states.mjs` (new), e2e.
+- Pending: video polish ideas, more repos; ripgrep (Rust) has no tour yet.
 - Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC).
 - Demo: `npm run build`, then `npm start` as a detached process on 4000 + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off` and stop the node process on port 4000.
