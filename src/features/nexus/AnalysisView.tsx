@@ -6,7 +6,7 @@ import type { AnalysisErrorKind, NexusEvent } from "@/contracts";
 import { ErrorIcon, StatusScreen } from "@/features/status/StatusScreen";
 import { NexusPanel } from "./NexusPanel";
 import { StageRail } from "./ProgressBar";
-import { fileCountOf } from "./stages";
+import { rememberedFileCount, type KnownFileCount } from "./stages";
 import { useAnalysis } from "./useAnalysis";
 
 function TryAgain() {
@@ -142,6 +142,7 @@ export function AnalysisView({
   const { events, progress, status, error, errorKind } = useAnalysis(owner, repo);
   const running = status === "idle" || status === "running" || status === "reconnecting";
   const openRef = useRef<HTMLButtonElement>(null);
+  const lastFilesRef = useRef<KnownFileCount | null>(null);
 
   useEffect(() => {
     if (status === "done" && !hold) onDone?.();
@@ -158,7 +159,9 @@ export function AnalysisView({
   }
 
   const recorded = events.some((event) => event.recorded);
-  const files = fileCountOf(progress);
+  const knownFiles = rememberedFileCount(`${owner}/${repo}`, progress, events, lastFilesRef.current);
+  lastFilesRef.current = knownFiles;
+  const files = knownFiles?.count ?? null;
   const reconnecting = status === "reconnecting";
   const replaying = progress?.message === "Replaying recorded run" && progress.total > 0;
   const replayDone = replaying ? Math.min(progress.done, progress.total) : null;

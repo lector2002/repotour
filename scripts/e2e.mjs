@@ -127,6 +127,15 @@ async function runRepo(browser, input) {
     "landing-url-typed",
     async (file) => {
       await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: TIMEOUTS.nav });
+      await page.waitForFunction(
+        () => {
+          const heading = document.querySelector("h1");
+          return Boolean(heading) && getComputedStyle(heading).opacity === "1";
+        },
+        null,
+        { timeout: 10_000 },
+      );
+      await page.waitForTimeout(200);
       await page.getByLabel("GitHub repository").fill(`${owner}/${repo}`);
       await shot(file);
       const value = await page.getByLabel("GitHub repository").inputValue();

@@ -1,7 +1,7 @@
 "use client";
 
 import type { NexusEvent } from "@/contracts";
-import { currentStage, STAGES, stageCounts } from "./stages";
+import { currentStage, STAGES, stageCounts, stageStatusText } from "./stages";
 import type { AnalysisProgress } from "./types";
 
 function Check() {
@@ -55,11 +55,7 @@ export function StageRail({
                     />
                   </span>
                   <span className="shrink-0 font-mono text-sm tabular-nums whitespace-nowrap text-muted">
-                    {counts
-                      ? counts.unit === "calls"
-                        ? `${counts.done} / ${counts.total} calls`
-                        : `${counts.done} / ${counts.total}`
-                      : "Starting…"}
+                    {stageStatusText(counts, events)}
                   </span>
                 </span>
               ) : null}

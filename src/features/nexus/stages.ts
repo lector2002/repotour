@@ -49,8 +49,41 @@ export function stageCounts(
   return null;
 }
 
-export function fileCountOf(progress: AnalysisProgress | null): number | null {
-  if (!progress || progress.total <= 0) return null;
-  if (progress.message === REPLAY_MESSAGE || progress.message === NARRATION_MESSAGE) return null;
+const INGEST_FILE_COUNT = /Filter \+ rank (\d+) files/;
+
+function fileCountFromEvents(events: NexusEvent[]): number | null {
+  for (const event of events) {
+    const match = event.stage === "ingest" ? INGEST_FILE_COUNT.exec(event.label) : null;
+    if (match) return Number(match[1]);
+  }
+  return null;
+}
+
+export function fileCountOf(progress: AnalysisProgress | null, events: NexusEvent[] = []): number | null {
+  if (!progress) return null;
+  if (progress.message === NARRATION_MESSAGE) return fileCountFromEvents(events);
+  if (progress.total <= 0) return null;
+  if (progress.message === REPLAY_MESSAGE) return null;
   return progress.total;
+}
+
+export type KnownFileCount = { key: string; count: number };
+
+export function rememberedFileCount(
+  key: string,
+  progress: AnalysisProgress | null,
+  events: NexusEvent[],
+  last: KnownFileCount | null,
+): KnownFileCount | null {
+  const previous = last && last.key === key ? last : null;
+  const fresh = fileCountOf(progress, events);
+  if (fresh !== null) return { key, count: fresh };
+  return previous;
+}
+
+export function stageStatusText(counts: StageCount | null, events: NexusEvent[]): string {
+  if (counts) {
+    return counts.unit === "calls" ? `${counts.done} / ${counts.total} calls` : `${counts.done} / ${counts.total}`;
+  }
+  return events.length > 0 ? "Working…" : "Starting…";
 }

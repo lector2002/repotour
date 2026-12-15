@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { NexusEvent } from "@/contracts";
-import { currentStage, fileCountOf, stageCounts } from "./stages";
+import { currentStage, fileCountOf, rememberedFileCount, stageCounts, stageStatusText } from "./stages";
 
-function event(stage: NexusEvent["stage"]): NexusEvent {
-  return { id: stage + Math.random(), stage, label: "x", status: "done", startedAt: 0, recorded: false };
+function event(stage: NexusEvent["stage"], label = "x"): NexusEvent {
+  return { id: stage + Math.random(), stage, label, status: "done", startedAt: 0, recorded: false };
 }
 
 describe("currentStage", () => {
@@ -75,5 +75,50 @@ describe("fileCountOf", () => {
     expect(fileCountOf({ message: "Replaying recorded run", done: 1, total: 176 })).toBeNull();
     expect(fileCountOf({ message: "Writing narration at two depths", done: 0, total: 13 })).toBeNull();
     expect(fileCountOf(null)).toBeNull();
+  });
+
+  it("keeps the file count during narration progress", () => {
+    const ingest = event("ingest", "Filter + rank 142 files");
+    const narration = { message: "Writing narration at two depths", done: 0, total: 13 };
+    expect(fileCountOf(narration, [ingest])).toBe(142);
+  });
+});
+
+describe("rememberedFileCount", () => {
+  const key = "BurntSushi/ripgrep";
+
+  it("keeps the last count when the progress goes back to a count-less message", () => {
+    const shown = rememberedFileCount(key, { message: "src/a.ts", done: 1, total: 142 }, [], null);
+    expect(shown).toEqual({ key, count: 142 });
+    const cacheHit = rememberedFileCount(key, { message: "Cache hit", done: 0, total: 0 }, [], shown);
+    expect(cacheHit?.count).toBe(142);
+  });
+
+  it("keeps the count across narration with a cache-hit ingest", () => {
+    const ingest = event("ingest", "Cache hit for BurntSushi/ripgrep");
+    const narration = { message: "Writing narration at two depths", done: 0, total: 13 };
+    const shown = rememberedFileCount(key, narration, [ingest], { key, count: 142 });
+    expect(shown?.count).toBe(142);
+  });
+
+  it("drops the count when the repo changes", () => {
+    const shown = rememberedFileCount("other/repo", null, [], { key, count: 142 });
+    expect(shown).toBeNull();
+  });
+});
+
+describe("stageStatusText", () => {
+  it("shows Starting… only before the first event", () => {
+    expect(stageStatusText(null, [])).toBe("Starting…");
+  });
+
+  it("shows Working… on a current stage without a counter once events exist", () => {
+    expect(stageStatusText(null, [event("file")])).toBe("Working…");
+    expect(stageStatusText(null, [event("ingest"), event("architecture")])).toBe("Working…");
+  });
+
+  it("shows the counter when one exists", () => {
+    expect(stageStatusText({ done: 4, total: 9 }, [event("file")])).toBe("4 / 9");
+    expect(stageStatusText({ done: 5, total: 176, unit: "calls" }, [event("ingest")])).toBe("5 / 176 calls");
   });
 });
