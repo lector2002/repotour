@@ -52,7 +52,7 @@ One direction for every screen (landing, analysis, status, 404, player, drawer, 
 ## Last Session
 - Done 2026-12-15: milestones 1-4 (ingest + per-file analysis, tour spec, player + Ask, video export); e2e proof in `output/proof/<owner>__<repo>/`.
 - Done 2026-12-15 round 2: polish items 1-5, e2e express + local/self 13/13, proof in `output/proof/polish/`.
-- Done 2026-12-16 round 3: bug hunt (`output/bugs.md`, 17 bugs, all fixed) and the "Annotated source" redesign on every screen (R3-1 to R3-6), independent review before and after (`output/round3/review-*.md`), checks: `scripts/check-player.mjs`, `scripts/check-states.mjs` (new), e2e.
-- Pending: video polish ideas, more repos; ripgrep (Rust) has no tour yet.
+- Done 2026-12-16 round 3: bug hunt (`output/bugs.md`, 20 bugs, all fixed) and the "Annotated source" redesign on every screen (R3-1 to R3-9), independent review before and after (`output/round3/review-*.md`), checks: `scripts/check-player.mjs`, `scripts/check-states.mjs` (new), e2e.
+- Pending: video polish ideas, more repos. ripgrep (Rust) has a fresh tour since round 3.
 - Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC).
-- Demo: `npm run build`, then `npm start` as a detached process on 4000 + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off` and stop the node process on port 4000.
+- Demo (it was found down at the start of round 3, cause unknown): `npm run build`, then `npm start` as a detached process on 4000 + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off` and stop the node process on port 4000.

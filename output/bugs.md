@@ -21,8 +21,10 @@ Method: Playwright probes on the live production build (`output/round3/probe*.mj
 | B15 | Loading a tour shows only "Loading the tour…" on an empty page (4.6 s on slow 3G). | Throttled network, `/tour/expressjs/express` | yes on slow network | fixed (R3-3): player skeleton while loading; check-states |
 
 | B16 | Found during the redesign: the replay stage rail stayed on "Starting…" while 177 calls streamed in. | `/tour/expressjs/express?analyze=1` | yes | fixed (R3-5): unit tests fail on the previous code |
-| B17 | Found during the redesign: the map edges were hidden behind the nodes. | `/tour/expressjs/express?step=6` | yes | fixed (R3-5): check-player edge and zoom check |
+| B17 | Found during the redesign: the map edges were hidden behind the nodes. | `/tour/expressjs/express?step=6` | yes | fixed (R3-5): check-player edge and zoom check (added with the fix; there was no build with this bug to run it red on) |
 | B18 | Found while reading the final labels: Escape does not close the `Make video` dialog or the `Nexus run` drawer; the dialog backdrop then blocks every click behind it. | Open either, press Escape | yes (keyboard) | fixed (R3-7): Escape closes both and returns focus; check-player fails on the old build, 88/88 on the new |
+| B19 | Found on a fresh BurntSushi/ripgrep run: near the end the analysis sentence falls back to "Fetching the repo from GitHub." | Fresh analysis of any uncached repo, last 10 s | yes | fixed (R3-9, R3-9b): keeps "Reading N files…"; unit tests fail on the previous code |
+| B20 | Same run: stages 02 and 03 say "Starting…" for 10 to 20 s while they work. | Same | yes | fixed (R3-9): "Working…"; unit test fails on the previous code |
 
 ## Improvements for the first 30 seconds
 
@@ -49,4 +51,6 @@ Method: Playwright probes on the live production build (`output/round3/probe*.mj
 - Autoplay with the voice on reads each step in full (step 1 of Express: 28 s); with the voice off steps advance in about 11 s. By design.
 - The landing page is plain HTML and CSS: without JavaScript the hero is fully visible; on slow 3G it is fully visible after 2.7 s.
 
-Not tested: a real GitHub rate limit, a real Nexus cap mid-run (the fake answers 429 from the first call), Rust (ripgrep has no tour yet; one fresh analysis is kept for the end), a monorepo with workspaces.
+Rust: BurntSushi/ripgrep (142 files) analyzed fresh on the final redesign in 42 s, 9 modules (`output/proof/round3/after/22-*`, `23-*`).
+
+Not tested: a real GitHub rate limit, a real Nexus cap in the middle of a run (the cap was seen live at the start of a run and with a fake that answers 429 from the first call), a monorepo with workspaces, a real phone (390 px in a desktop browser).
