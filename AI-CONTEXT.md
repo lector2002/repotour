@@ -14,7 +14,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - Landing > repo input - `src/app/page.tsx`
 - Analysis > live Nexus panel - `src/features/nexus/`, `src/app/api/analyze/route.ts`
 - Tour > player (map, code, narration, depth, ask) - `src/app/tour/[owner]/[repo]/page.tsx`, `src/features/player/`
-- Tour > video export - `src/features/video/` (scene renderer), `src/server/video/` (Nexus video script, Kokoro voice), `src/app/api/video-script/`, `src/app/api/video-voice/`
+- Tour > video export - `src/features/video3d/` (Three.js stage, camera, props, overlay), `src/app/video-stage/[owner]/[repo]/` (stage page), `src/server/video/` (Nexus video script, Kokoro voice, render job: capture, ffmpeg), `src/app/api/video-render/`, `src/app/api/video-file/`
 
 ## Key Files
 - `src/contracts/` - zod schemas: TourSpec, NexusEvent, etc.
@@ -35,6 +35,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - 2026-12-15: Summary cache stores the original call (model, tokens, ms); entries without it are re-called. Replays show every call.
 - 2026-12-15: Owner: open models only, routed by Nexus Auto. Do not add closed-model keys or change routing.
 - 2026-12-16: Explainer video is scene-based at 1920x1080: title, "In one picture" story, big picture (max 5 parts), main flow, 3 to 4 code steps with one focus line, start-here summary. Scene text from one Nexus `video` call (cached `video-script.json`, versioned); voice from Kokoro-82M (open, local, kokoro-js fp32) cached as WAV per depth; Beginner by default. Preview hooks `window.__repotourPreview/__repotourScenes`; sheets with `scripts/video-frames.mjs`, full renders with `scripts/video-record.mjs`.
+- 2026-12-16: The video is a low-poly 3D world (Three.js) rendered on the server: headless Chromium opens `/video-stage/...`, calls the deterministic `window.__stage.frame(t)` per frame on the GPU (`--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist`, about 28 ms per 1080p frame), ffmpeg encodes H.264 + AAC; cached MP4 per depth/voice/script version. About 70 s per render with cached script and voice. In dev the stage must load from localhost: run dev with `RENDER_ORIGIN=http://localhost:<port>` (Next blocks 127.0.0.1 as cross-origin in dev). Sheets with `scripts/stage-frames.mjs`, full renders with `scripts/video-record.mjs`. The 2D preview hooks and `video-frames`/`video-clip` scripts are gone.
 
 ## Visual direction: "Annotated source" (round 3, 2026-12-15)
 One direction for every screen (landing, analysis, status, 404, player, drawer, dialogs, video canvas). A dark editor that reads like annotated source: graphite surfaces, warm-white text, one accent for one job (the current step and the one primary action), code as the hero. No glows, no neon, no glass.
@@ -55,6 +56,7 @@ One direction for every screen (landing, analysis, status, 404, player, drawer, 
 - Done 2026-12-15 round 2: polish items 1-5, e2e express + local/self 13/13, proof in `output/proof/polish/`.
 - Done 2026-12-16 round 3: bug hunt (`output/bugs.md`, 20 bugs, all fixed) and the "Annotated source" redesign on every screen (R3-1 to R3-9), independent review before and after (`output/round3/review-*.md`), checks: `scripts/check-player.mjs`, `scripts/check-states.mjs` (new), e2e.
 - Done 2026-12-16 video round: explainer video rebuilt (Droid V1 to V6, `output/video/`), independent non-developer review twice.
+- Done 2026-12-16 3D video: Droid V7 to V9b, then Claude-written fixes after the Nexus monthly cap (see `output/droid-log.md`); all 8 cached repos render 80 to 88 s at 1080p with voice.
 - Pending: more repos. ripgrep (Rust) has a fresh tour since round 3.
-- Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC).
+- Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC) and a monthly cap (reached 2026-12-16, resets 2026-12-23 00:00 UTC).
 - Demo (it was found down at the start of round 3, cause unknown): `npm run build`, then `npm start` as a detached process on 4000 + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off` and stop the node process on port 4000.

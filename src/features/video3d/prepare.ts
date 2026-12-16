@@ -11,10 +11,9 @@ import {
   type CardBox,
   type Scene,
   type Slot,
-} from "./layout";
+} from "@/features/video/layout";
 
-export const FRAME_WIDTH = 1920;
-export const FRAME_HEIGHT = 1080;
+export { FRAME_WIDTH, FRAME_HEIGHT } from "@/features/video/layout";
 
 export type CanvasToken = { content: string; color?: string; fontStyle?: number };
 

@@ -16,6 +16,8 @@ import { isSourcePath } from "@/server/ingest/classify";
 import { cacheDir } from "@/server/ingest";
 import { callJson } from "@/server/nexus/client";
 
+export const VIDEO_SCRIPT_VERSION = 5;
+
 export const videoScriptRequestSchema = z.object({
   owner: z.string().min(1).max(120),
   repo: z.string().min(1).max(120),
@@ -392,7 +394,7 @@ export function fallbackVideoScript(spec: TourSpec, files: SourceFile[]): VideoS
     caption: tagline,
   };
 
-  return { version: 5, source: "fallback", tagline, story, parts, flow, steps, startHere };
+  return { version: VIDEO_SCRIPT_VERSION, source: "fallback", tagline, story, parts, flow, steps, startHere };
 }
 
 export function outlineLines(file: SourceFile): string[] {
@@ -516,7 +518,7 @@ export async function generateVideoScript(spec: TourSpec, files: SourceFile[]): 
 
   const repaired = repairVideoScript(reply, spec, files);
   if (repaired.parts.length === 0) return fallbackVideoScript(spec, files);
-  return { version: 5, source: "nexus", ...(model ? { model } : {}), ...repaired };
+  return { version: VIDEO_SCRIPT_VERSION, source: "nexus", ...(model ? { model } : {}), ...repaired };
 }
 
 export function parseCachedVideoScript(raw: unknown): VideoScript | null {

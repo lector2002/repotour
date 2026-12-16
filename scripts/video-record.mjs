@@ -17,7 +17,7 @@ const dialog = page.getByRole("dialog", { name: "Make video" });
 await dialog.waitFor({ state: "visible", timeout: 15_000 });
 const startedAt = Date.now();
 await dialog.getByRole("button", { name: "Render", exact: true }).click();
-await page.locator('[data-video-phase="recording"]').waitFor({ state: "visible", timeout: 180_000 });
+await page.locator('[data-video-phase="recording"], [data-video-phase="done"]').first().waitFor({ state: "visible", timeout: 180_000 });
 const prepMs = Date.now() - startedAt;
 await page.locator('[data-video-phase="done"]').waitFor({ state: "visible", timeout: 240_000 });
 const totalMs = Date.now() - startedAt;

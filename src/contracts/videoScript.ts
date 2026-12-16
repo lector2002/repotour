@@ -80,7 +80,7 @@ export const videoScriptReplySchema = z.object({
 
 export const videoScriptSchema = videoScriptReplySchema.extend({
   parts: z.array(videoScriptPartSchema).min(1).max(5),
-  version: z.literal(5),
+  version: z.union([z.literal(4), z.literal(5)]),
   source: z.enum(["nexus", "fallback"]),
   model: z.string().optional(),
 });

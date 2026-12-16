@@ -475,7 +475,7 @@ describe("fallbackVideoScript", () => {
 });
 
 describe("parseCachedVideoScript", () => {
-  it("ignores version 1, 2, 3 and 4 caches", () => {
+  it("ignores version 1, 2 and 3 caches and reuses version 4 caches, which have the same shape", () => {
     const v1 = {
       version: 1,
       source: "nexus",
@@ -523,7 +523,7 @@ describe("parseCachedVideoScript", () => {
       startHere: [{ file: "src/router.ts", why: "Start here." }],
     };
     expect(parseCachedVideoScript({ ...v4Base, version: 3 })).toBeNull();
-    expect(parseCachedVideoScript({ ...v4Base, version: 4 })).toBeNull();
+    expect(parseCachedVideoScript({ ...v4Base, version: 4 })).not.toBeNull();
     expect(parseCachedVideoScript({ ...v4Base, version: 5 })).not.toBeNull();
   });
 });

@@ -256,7 +256,7 @@ export function drawIcon(
   x: number,
   y: number,
   alpha: number,
-  color = COLORS.accent,
+  color: string = COLORS.accent,
   size = ICON_SIZE,
   stroke = ICON_STROKE,
 ): void {

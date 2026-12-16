@@ -6,7 +6,7 @@ PASS desktop missing repo: 3+ tour links — 4 links
 PASS desktop missing repo: no waiting text — 0 matches
 PASS desktop cap: heading visible
 PASS desktop cap: express tour link visible
-PASS desktop loading: skeleton within 1 s — 131 ms
+PASS desktop loading: skeleton within 1 s — 200 ms
 PASS desktop loading: the map follows
 PASS desktop running: stage 01 Read files visible
 PASS desktop running: no "0 / ?" text — 0 matches
@@ -21,7 +21,7 @@ PASS phone missing repo: 3+ tour links — 4 links
 PASS phone missing repo: no waiting text — 0 matches
 PASS phone cap: heading visible
 PASS phone cap: express tour link visible
-PASS phone loading: skeleton within 1 s — 136 ms
+PASS phone loading: skeleton within 1 s — 113 ms
 PASS phone loading: the map follows
 PASS phone running: stage 01 Read files visible
 PASS phone running: no "0 / ?" text — 0 matches
