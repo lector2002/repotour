@@ -65,7 +65,7 @@ function Shimmer() {
           transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
         />
       </span>
-      <span className="shrink-0 text-xs text-muted">Routing through Nexus...</span>
+      <span className="shrink-0 text-xs text-muted">Asking an open model...</span>
     </div>
   );
 }

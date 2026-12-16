@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AnalysisErrorKind, NexusEvent } from "@/contracts";
 import { ErrorIcon, StatusScreen } from "@/features/status/StatusScreen";
 import { NexusPanel } from "./NexusPanel";
+import { viaLabel } from "./provider";
 import { StageRail } from "./ProgressBar";
 import { rememberedFileCount, type KnownFileCount } from "./stages";
 import { useAnalysis } from "./useAnalysis";
@@ -31,7 +32,7 @@ function Disclosure({ children }: { children: React.ReactNode }) {
         aria-expanded={open}
         className="flex min-h-9 items-center text-sm font-medium text-muted hover:text-text"
       >
-        {open ? "Hide the Nexus calls so far" : "Show the Nexus calls so far"}
+        {open ? "Hide the calls so far" : "Show the calls so far"}
       </button>
       {open ? <div className="w-full max-w-[720px]">{children}</div> : null}
     </div>
@@ -159,6 +160,8 @@ export function AnalysisView({
   }
 
   const recorded = events.some((event) => event.recorded);
+  const fallbackCall = events.find((event) => event.provider);
+  const route = fallbackCall ? `${viaLabel(fallbackCall)} (Nexus is at its cap)` : "Nexus";
   const knownFiles = rememberedFileCount(`${owner}/${repo}`, progress, events, lastFilesRef.current);
   lastFilesRef.current = knownFiles;
   const files = knownFiles?.count ?? null;
@@ -185,9 +188,11 @@ export function AnalysisView({
           {reconnecting
             ? "Connection dropped. Reconnecting…"
             : recorded
-              ? "Replaying the recorded Nexus run for this repo. Every call below really happened."
+              ? fallbackCall
+                ? "Replaying the recorded run for this repo, made while Nexus was at its cap. Every call below really happened."
+                : "Replaying the recorded Nexus run for this repo. Every call below really happened."
               : files !== null
-                ? `Reading ${files} files with open models through Nexus. Most repos take about a minute.`
+                ? `Reading ${files} files with open models through ${route}. Most repos take about a minute.`
                 : "Fetching the repo from GitHub."}
         </p>
       </header>

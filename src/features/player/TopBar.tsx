@@ -84,8 +84,8 @@ export function TopBar({ owner, repo, sha, calls, fellBack, onOpenNexus, onMakeV
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
         <button
           type="button"
-          aria-label="Nexus"
-          title="Nexus run"
+          aria-label={fellBack ? "Calls" : "Nexus"}
+          title={fellBack ? "Calls of this run" : "Nexus run"}
           onClick={onOpenNexus}
           className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs text-muted hover:text-text sm:h-9 sm:min-w-0"
         >

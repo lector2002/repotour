@@ -15,7 +15,7 @@ function family(model: string | undefined): string {
 
 type Call = { model?: string; provider?: string };
 
-function viaLabel(call: Call): string {
+export function viaLabel(call: Call): string {
   return `${family(call.model)} via ${call.provider}`;
 }
 

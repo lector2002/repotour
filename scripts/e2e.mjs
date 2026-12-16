@@ -298,7 +298,7 @@ async function runRepo(browser, input) {
     10,
     "nexus-drawer",
     async (file) => {
-      await page.getByRole("button", { name: "Nexus", exact: true }).click();
+      await page.getByRole("button", { name: /^(Nexus|Calls)$/ }).click();
       const drawer = page.getByRole("dialog", { name: "Nexus run" });
       await drawer.waitFor({ state: "visible", timeout: 10_000 });
       await page.waitForTimeout(500);
