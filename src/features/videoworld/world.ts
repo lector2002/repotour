@@ -27,8 +27,8 @@ export type World = {
 type Beat = { role: Role; label: string; prop: Prop & { plateMat: THREE.MeshStandardMaterial }; dock: THREE.Vector3 };
 
 const TINTS = [0xffffff, 0x8fe8d4, 0xffb497, 0xffe07a];
-const ROAD_SCALE = 2.3;
-const DOCK_SCALE = 1.9;
+const ROAD_SCALE = 2.8;
+const DOCK_SCALE = 2.4;
 const LYING = -1.05;
 const TRAVEL_S = 1.1;
 const ACTION_S = 2.4;

@@ -269,7 +269,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold leading-tight text-text">Make video</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  A 60 to 90 s captioned explainer, written by an open model. Sound-off friendly; rendered on the server.
+                  A 45 to 90 s explainer in a tiny 3D world, with voice and subtitles, written by an open model; rendered on the server.
                 </p>
               </div>
               <button

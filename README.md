@@ -54,7 +54,7 @@ At build time, RepoTour product code was written by Factory Droid running on Nex
 
 ## Video export
 
-The **Make video** dialog renders the tour into a 60 to 90 second 1280x720 video entirely in the browser: a canvas draws the map, code window and captions frame by frame, and `MediaRecorder` records the canvas stream. We chose this over a server-side ffmpeg pipeline because it adds no server dependency, no upload of source code, and no queue: a click produces an H.264 MP4 (VP9/WebM fallback) in about the length of the tour. The tradeoff is that narration audio is not in the file, and the tab must stay visible while it records.
+The **Make video** dialog renders the tour on the server into a 45 to 90 second 1920x1080 MP4: a small 3D world (Three.js, fixed camera) where a letter leaves a house and visits one machine per tour step, each with one action, then goes back as a parcel. Headless Chromium draws each frame and ffmpeg encodes it with the Kokoro voice. Labels on screen are 1 to 3 words; the spoken lines also ship as a WebVTT subtitle file that the player can turn on.
 
 ## Libraries
 
