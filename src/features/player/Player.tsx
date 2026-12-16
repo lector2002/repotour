@@ -157,6 +157,7 @@ export function Player({
         repo={repo}
         sha={spec.meta.sha}
         calls={events.length}
+        fellBack={events.some((event) => Boolean(event.provider))}
         onOpenNexus={() => setDrawer(true)}
         onMakeVideo={() => setVideo(true)}
       />

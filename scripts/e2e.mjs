@@ -320,10 +320,12 @@ async function runRepo(browser, input) {
       const dialog = page.getByRole("dialog", { name: "Make video" });
       await dialog.waitFor({ state: "visible", timeout: 10_000 });
       await dialog.getByRole("button", { name: "Render", exact: true }).click();
-      await page.locator('[data-video-phase="recording"]').waitFor({ state: "visible", timeout: 120_000 });
-      await page.waitForTimeout(3000);
+      const phase = page.locator('[data-video-phase="recording"], [data-video-phase="done"]').first();
+      await phase.waitFor({ state: "visible", timeout: 120_000 });
+      const reached = await phase.getAttribute("data-video-phase");
+      if (reached === "recording") await page.waitForTimeout(3000);
       await shot(file);
-      return "recording phase visible";
+      return reached === "recording" ? "recording phase visible" : "cached video, done without a recording phase";
     },
     page,
   );

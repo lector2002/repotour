@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APIError } from "openai";
 import { z } from "zod";
 import type { NexusEvent } from "@/contracts";
+import { providerLabel } from "@/features/nexus/provider";
 
 const create = vi.fn();
 
@@ -9,7 +10,10 @@ vi.mock("openai", async () => {
   const actual = await vi.importActual<typeof import("openai")>("openai");
   return {
     default: class {
-      chat = { completions: { create } };
+      chat: { completions: { create: (body: unknown) => unknown } };
+      constructor(options: { baseURL: string }) {
+        this.chat = { completions: { create: (body: unknown) => create(body, options.baseURL) } };
+      }
     },
     APIError: actual.APIError,
   };
@@ -48,6 +52,10 @@ beforeEach(() => {
   vi.stubEnv("FIREWORKS_API_KEY", "x".repeat(12));
   vi.stubEnv("NEXUS_BASE_URL", "http://nexus.test/v1");
   vi.stubEnv("NEXUS_MODEL", "auto");
+  vi.stubEnv("FALLBACK_BASE_URL", "");
+  vi.stubEnv("FALLBACK_API_KEY", "");
+  vi.stubEnv("FALLBACK_MODEL", "");
+  vi.stubEnv("FALLBACK_PROVIDER", "");
 });
 
 describe("stripFences", () => {
@@ -191,5 +199,75 @@ describe("configuration", () => {
     vi.resetModules();
     const fresh = await import("./client");
     await expect(fresh.callJson(base)).rejects.toThrow("Nexus is not configured");
+  });
+});
+
+describe("fallback provider", () => {
+  const FALLBACK_URL = "http://fallback.test/v1";
+  const capped = () =>
+    new APIError(429, { code: "usage_limit_reached", message: "capped", resets_in_seconds: 86400 }, "429 capped", undefined);
+
+  async function freshClient() {
+    vi.stubEnv("FALLBACK_BASE_URL", FALLBACK_URL);
+    vi.stubEnv("FALLBACK_API_KEY", "y".repeat(12));
+    vi.stubEnv("FALLBACK_MODEL", "deepseek-v4.1-flash");
+    vi.stubEnv("FALLBACK_PROVIDER", "OpenDesign");
+    vi.resetModules();
+    return import("./client");
+  }
+
+  it("sends the call to the fallback when Nexus answers usage_limit_reached and labels it honestly", async () => {
+    const fresh = await freshClient();
+    create.mockRejectedValueOnce(capped());
+    create.mockResolvedValueOnce(reply('{"role":"core","summary":"ok"}', "stop", "deepseek-v4.1-flash"));
+    const { events, onEvent } = collect();
+
+    const value = await fresh.callJson({ ...base, onEvent });
+
+    expect(value.summary).toBe("ok");
+    expect(create.mock.calls.map((call) => call[1])).toEqual(["http://nexus.test/v1", FALLBACK_URL]);
+    expect(create.mock.calls[1]?.[0].model).toBe("deepseek-v4.1-flash");
+    const done = events.find((event) => event.status === "done");
+    expect(done?.model).toBe("deepseek-v4.1-flash");
+    expect(done?.provider).toBe("OpenDesign");
+    expect(providerLabel(done ?? {})).toBe("DeepSeek via OpenDesign (Nexus at its cap)");
+  });
+
+  it("skips Nexus for the next calls of the run after the first cap answer", async () => {
+    const fresh = await freshClient();
+    create.mockRejectedValueOnce(capped());
+    create.mockResolvedValue(reply('{"role":"core","summary":"ok"}', "stop", "deepseek-v4.1-flash"));
+
+    await fresh.callJson(base);
+    await fresh.callJson(base);
+
+    expect(create.mock.calls.map((call) => call[1])).toEqual(["http://nexus.test/v1", FALLBACK_URL, FALLBACK_URL]);
+  });
+
+  it("tries Nexus again once the cap's reset time has passed", async () => {
+    vi.useFakeTimers();
+    const fresh = await freshClient();
+    create.mockRejectedValueOnce(capped());
+    create.mockResolvedValue(reply('{"role":"core","summary":"ok"}'));
+
+    await fresh.callJson(base);
+    vi.advanceTimersByTime(86_401_000);
+    await fresh.callJson(base);
+
+    expect(create.mock.calls.map((call) => call[1])).toEqual(["http://nexus.test/v1", FALLBACK_URL, "http://nexus.test/v1"]);
+    vi.useRealTimers();
+  });
+
+  it("never names Nexus when the fallback itself fails", async () => {
+    const fresh = await freshClient();
+    create.mockRejectedValueOnce(capped());
+    create.mockRejectedValueOnce(new APIError(401, { message: "bad key" }, "401", undefined));
+
+    const error = await fresh.callJson(base).catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(fresh.NexusApiError);
+    expect(fresh.friendlyApiMessage(error as InstanceType<typeof NexusApiError>)).toBe(
+      "OpenDesign rejected the API key (401).",
+    );
   });
 });

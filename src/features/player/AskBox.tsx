@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NexusEvent } from "@/contracts";
+import { providerLabel } from "@/features/nexus/provider";
 import { parseInline } from "@/lib/inlineMarkdown";
 import { askQuestion, type AskAnswer, type AskRef } from "./ask";
 import type { Depth } from "./types";
@@ -47,7 +48,7 @@ function MetaLine({ event }: { event: NexusEvent | null }) {
   if (!event) return null;
   const tokens = (event.promptTokens ?? 0) + (event.completionTokens ?? 0);
   const parts = [
-    event.model ? `answered by ${event.model}` : "answered",
+    event.model ? `answered by ${event.model}${event.provider ? `, ${providerLabel(event)}` : ""}` : "answered",
     tokens > 0 ? `${tokens} tok` : "",
     event.ms !== undefined ? `${Math.round(event.ms)} ms` : "",
   ].filter(Boolean);

@@ -127,6 +127,7 @@ function cachedFileEvent(filePath: string, call: SummaryCall): NexusEvent {
     label: filePath,
     status: "done",
     model: call.model,
+    ...(call.provider ? { provider: call.provider } : {}),
     promptTokens: call.promptTokens,
     completionTokens: call.completionTokens,
     ms: call.ms,
@@ -176,6 +177,7 @@ async function summarizeFile(file: SourceFile, onEvent?: (event: NexusEvent) => 
         summary,
         call: {
           model: done.model,
+          ...(done.provider ? { provider: done.provider } : {}),
           promptTokens: done.promptTokens ?? 0,
           completionTokens: done.completionTokens ?? 0,
           ms: done.ms ?? 0,

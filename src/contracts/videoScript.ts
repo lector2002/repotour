@@ -83,6 +83,7 @@ export const videoScriptSchema = videoScriptReplySchema.extend({
   version: z.union([z.literal(4), z.literal(5)]),
   source: z.enum(["nexus", "fallback"]),
   model: z.string().optional(),
+  provider: z.string().optional(),
 });
 
 export type VideoIcon = z.infer<typeof videoIconSchema>;

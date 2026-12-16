@@ -8,6 +8,7 @@ type Props = {
   repo: string;
   sha: string;
   calls: number;
+  fellBack: boolean;
   onOpenNexus: () => void;
   onMakeVideo: () => void;
 };
@@ -55,7 +56,7 @@ function VideoIcon() {
   );
 }
 
-export function TopBar({ owner, repo, sha, calls, onOpenNexus, onMakeVideo }: Props) {
+export function TopBar({ owner, repo, sha, calls, fellBack, onOpenNexus, onMakeVideo }: Props) {
   const [copied, setCopied] = useState(false);
 
   async function copyLink() {
@@ -90,7 +91,7 @@ export function TopBar({ owner, repo, sha, calls, onOpenNexus, onMakeVideo }: Pr
         >
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-success" />
           <span aria-hidden className="text-xs">
-            Nexus
+            {fellBack ? "Calls" : "Nexus"}
           </span>
           <span aria-hidden className="hidden font-mono text-xs tabular-nums text-tertiary sm:inline">
             · {calls}

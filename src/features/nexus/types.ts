@@ -13,4 +13,4 @@ export type AnalysisState = {
   sha: string | null;
 };
 
-export type ModelTotals = { model: string; calls: number };
+export type ModelTotals = { model: string; provider?: string; calls: number };

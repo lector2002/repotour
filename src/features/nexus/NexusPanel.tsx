@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { NexusEvent } from "@/contracts";
 import { computeTotals, elapsedMs, formatDuration, formatTokens, modelCounts } from "./totals";
 import { dedupeEvents } from "./events";
+import { providerLabel, routeNote } from "./provider";
 
 const FADE_MS = 0.16;
 const LABEL_MAX = 40;
@@ -34,6 +35,7 @@ function EventRow({
 }) {
   const { dir, base } = splitPath(event.label);
   const showModel = Boolean(event.model) && event.model !== dominant;
+  const via = event.model ? `${event.model} · ${providerLabel(event)}` : undefined;
   return (
     <motion.li
       initial={{ opacity: 0 }}
@@ -42,6 +44,8 @@ function EventRow({
       data-nexus-event={event.stage}
       data-status={event.status}
       data-cached={event.cached ? "true" : undefined}
+      data-provider={event.provider}
+      title={via}
       className="flex h-9 shrink-0 items-center gap-3"
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -84,7 +88,7 @@ function ModelBar({ events }: { events: NexusEvent[] }) {
       <li aria-hidden className="flex h-1.5 w-full overflow-hidden rounded-full bg-border">
         {counts.map((entry, index) => (
           <span
-            key={entry.model}
+            key={`${entry.model}-${entry.provider ?? ""}`}
             style={{ width: `${(entry.calls / total) * 100}%` }}
             className={index === 0 ? "bg-accent" : index === 1 ? "bg-model-2" : "bg-tertiary"}
           />
@@ -92,10 +96,11 @@ function ModelBar({ events }: { events: NexusEvent[] }) {
       </li>
       {counts.map((entry, index) => (
         <li
-          key={entry.model}
+          key={`${entry.model}-${entry.provider ?? ""}`}
           data-model={entry.model}
+          data-provider={entry.provider}
           data-calls={entry.calls}
-          className="flex min-w-0 items-center gap-2 text-sm text-muted"
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted"
         >
           <span
             aria-hidden
@@ -107,6 +112,9 @@ function ModelBar({ events }: { events: NexusEvent[] }) {
             {entry.model}
           </span>
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted">{entry.calls}</span>
+          {entry.provider ? (
+            <span className="min-w-0 basis-full truncate pl-4 text-xs text-warning">{providerLabel(entry)}</span>
+          ) : null}
         </li>
       ))}
     </ul>
@@ -158,7 +166,7 @@ export function NexusPanel({
         <p className="font-display text-xl font-semibold text-text">
           {shownCalls} calls, {models} open models, {seconds} s
         </p>
-        <p className="mt-1 text-sm text-muted">Open models only, routed by Nexus Auto.</p>
+        <p data-route-note className="mt-1 text-sm text-muted">{routeNote(modelCounts(rows))}</p>
         <p className="mt-2 flex flex-wrap gap-x-4 font-mono text-xs text-muted">
           <span className="whitespace-nowrap">Tokens in {formatTokens(totals.promptTokens)}</span>
           <span className="whitespace-nowrap">Tokens out {formatTokens(totals.completionTokens)}</span>

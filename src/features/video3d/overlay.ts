@@ -180,7 +180,7 @@ function drawSummaryOverlay(ctx: CanvasRenderingContext2D, prepared: PreparedTou
     ctx.textBaseline = "middle";
     ctx.font = `400 40px ${fonts.body}`;
     ctx.fillStyle = COLORS.secondary;
-    ctx.fillText("Made with RepoTour, routed by Fireworks Nexus", FRAME_WIDTH / 2, 1030);
+    ctx.fillText(prepared.credit, FRAME_WIDTH / 2, 1030);
   }
   ctx.restore();
   return { x: panelX, y: panelY, width: panelW, height: panelH };

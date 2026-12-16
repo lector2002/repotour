@@ -502,6 +502,7 @@ export function buildVideoPrompt(spec: TourSpec, files: SourceFile[]): string {
 
 export async function generateVideoScript(spec: TourSpec, files: SourceFile[]): Promise<VideoScript> {
   let model: string | undefined;
+  let provider: string | undefined;
   const reply = await callJson({
     stage: "video",
     label: "Video script",
@@ -513,12 +514,13 @@ export async function generateVideoScript(spec: TourSpec, files: SourceFile[]): 
     maxTokens: 12000,
     onEvent: (event) => {
       if (event.status === "done" && event.model) model = event.model;
+      if (event.status === "done" && event.provider) provider = event.provider;
     },
   });
 
   const repaired = repairVideoScript(reply, spec, files);
   if (repaired.parts.length === 0) return fallbackVideoScript(spec, files);
-  return { version: VIDEO_SCRIPT_VERSION, source: "nexus", ...(model ? { model } : {}), ...repaired };
+  return { version: VIDEO_SCRIPT_VERSION, source: "nexus", ...(model ? { model } : {}), ...(provider ? { provider } : {}), ...repaired };
 }
 
 export function parseCachedVideoScript(raw: unknown): VideoScript | null {

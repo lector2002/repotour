@@ -47,9 +47,10 @@ RepoTour talks to Fireworks Nexus through the official `openai` SDK, pointed at 
 - **Live panel.** The analysis stream (SSE at `/api/analyze`) publishes one event per call with stage, label, routed model, tokens and ms; the panel shows totals, calls per model and the event list.
 - **Recorded runs.** Events are saved next to the tour in `cache/`, so a second visit replays the full recorded run (every call with its routed model, tokens and time, marked "recorded run") in about 5 seconds instead of spending calls. Per-file summaries are cached by content with their original call record; a reused summary shows as a `cached` row with the model that first produced it.
 - **Open models only.** `NEXUS_MODEL=auto` lets Nexus pick among open models per call; RepoTour adds no closed-model keys and does not override the routing.
+- **Fallback at the Nexus cap.** Every call goes to Nexus `auto` first; when Nexus answers with a usage cap (429), the call and the rest of that cap window go to the OpenAI-compatible fallback in `FALLBACK_BASE_URL` / `FALLBACK_API_KEY` (model `FALLBACK_MODEL`, default `deepseek-v4.1-flash`, provider name `FALLBACK_PROVIDER`, default `OpenDesign`), and the panel labels those calls "DeepSeek via OpenDesign (Nexus at its cap)", never Nexus.
 - **Errors.** A 429/usage cap becomes a calm message with the reset time; validation failures retry once with the schema error appended; transport errors retry once.
 
-At build time, every line of RepoTour product code was written by Factory Droid running on Nexus (`custom:nexus/auto`); Claude Code planned, reviewed and tested. The log is in `output/droid-log.md`.
+At build time, RepoTour product code was written by Factory Droid running on Nexus (`custom:nexus/auto`) until the Nexus monthly cap on 2026-12-16; the fixes after that and the cap fallback were written by Claude Code. Claude Code planned, reviewed and tested throughout. The log is in `output/droid-log.md`.
 
 ## Video export
 

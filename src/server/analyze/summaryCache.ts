@@ -9,6 +9,7 @@ const SUMMARY_DIR = join(CACHE_ROOT, "summaries");
 
 const summaryCallSchema = z.object({
   model: z.string(),
+  provider: z.string().optional(),
   promptTokens: z.number().int().nonnegative(),
   completionTokens: z.number().int().nonnegative(),
   ms: z.number().nonnegative(),

@@ -29,32 +29,59 @@ export class NexusApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly resetsInSeconds: number | null;
+  readonly provider: string | null;
 
-  constructor(status: number, code: string, message: string, resetsInSeconds: number | null) {
+  constructor(status: number, code: string, message: string, resetsInSeconds: number | null, provider: string | null = null) {
     super(message);
     this.name = "NexusApiError";
     this.status = status;
     this.code = code;
     this.resetsInSeconds = resetsInSeconds;
+    this.provider = provider;
   }
 }
 
 export function friendlyApiMessage(error: NexusApiError): string {
+  const name = error.provider ?? "Nexus";
   if (error.code === "usage_limit_reached" || error.status === 429) {
     if (error.resetsInSeconds && error.resetsInSeconds > 0) {
-      return `Nexus usage limit reached. Try again in ${Math.max(1, Math.floor(error.resetsInSeconds / 60))} min.`;
+      return `${name} usage limit reached. Try again in ${Math.max(1, Math.floor(error.resetsInSeconds / 60))} min.`;
     }
-    return "Nexus usage limit reached. Try again later.";
+    return `${name} usage limit reached. Try again later.`;
   }
-  if (error.status === 401) return "Nexus rejected the API key (401).";
-  if (error.status === 403) return "Nexus denied the request (403).";
-  if (error.status === 0) return "Could not reach Nexus. Check the connection and try again.";
-  return `Nexus error ${error.status}: ${error.message}`;
+  if (error.status === 401) return `${name} rejected the API key (401).`;
+  if (error.status === 403) return `${name} denied the request (403).`;
+  if (error.status === 0) return `Could not reach ${name}. Check the connection and try again.`;
+  return `${name} error ${error.status}: ${error.message}`;
 }
 
 type NexusClient = { client: OpenAI; model: string };
+type Route = NexusClient & { provider?: string };
+
+const DEFAULT_FALLBACK_MODEL = "deepseek-v4.1-flash";
+const DEFAULT_FALLBACK_PROVIDER = "OpenDesign";
+const CAP_SKIP_DEFAULT_MS = 30 * 60 * 1000;
 
 let cached: { key: string; value: NexusClient } | null = null;
+let fallbackCached: { key: string; value: Route } | null = null;
+let nexusCappedUntil = 0;
+
+function isCapError(error: NexusApiError): boolean {
+  return error.status === 429 || error.code === "usage_limit_reached";
+}
+
+function fallbackRoute(): Route | null {
+  const apiKey = process.env.FALLBACK_API_KEY;
+  const baseURL = process.env.FALLBACK_BASE_URL;
+  if (!apiKey || !baseURL) return null;
+  const model = process.env.FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL;
+  const provider = process.env.FALLBACK_PROVIDER?.trim() || DEFAULT_FALLBACK_PROVIDER;
+  const key = `${baseURL}\u0000${apiKey.length}\u0000${model}\u0000${provider}`;
+  if (fallbackCached?.key === key) return fallbackCached.value;
+  const value = { client: new OpenAI({ apiKey, baseURL, maxRetries: 0 }), model, provider };
+  fallbackCached = { key, value };
+  return value;
+}
 
 function nexusClient(): NexusClient {
   const apiKey = process.env.FIREWORKS_API_KEY;
@@ -130,13 +157,13 @@ function toError(error: unknown): Error {
 
 type NexusErrorBody = { code?: unknown; message?: unknown; resets_in_seconds?: unknown };
 
-function toNexusApiError(error: APIError): NexusApiError {
+function toNexusApiError(error: APIError, provider: string | null = null): NexusApiError {
   const status = error.status ?? 0;
   const body = (error.error ?? {}) as NexusErrorBody;
   const code = typeof error.code === "string" ? error.code : typeof body.code === "string" ? body.code : "";
   const message = typeof body.message === "string" ? body.message : error.message;
   const resets = typeof body.resets_in_seconds === "number" ? body.resets_in_seconds : null;
-  return new NexusApiError(status, code, message, resetsInSeconds(resets));
+  return new NexusApiError(status, code, message, resetsInSeconds(resets), provider);
 }
 
 function resetsInSeconds(value: number | null): number | null {
@@ -164,7 +191,8 @@ function isTransportError(error: NexusApiError): boolean {
 }
 
 export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Promise<z.infer<T>> {
-  const { client, model } = nexusClient();
+  const fallback = fallbackRoute();
+  let route: Route = fallback && Date.now() < nexusCappedUntil ? fallback : nexusClient();
   const id = randomUUID();
   const startedAt = Date.now();
   const base = { id, stage: input.stage, label: input.label, startedAt, recorded: false } as const;
@@ -181,8 +209,8 @@ export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Pr
   const send = async (): Promise<{ content: string; response: OpenAI.Chat.Completions.ChatCompletion }> => {
     for (;;) {
       try {
-        const response = await client.chat.completions.create({
-          model,
+        const response = await route.client.chat.completions.create({
+          model: route.model,
           messages,
           max_tokens: input.maxTokens ?? DEFAULT_MAX_TOKENS,
           reasoning_effort: input.reasoningEffort,
@@ -194,7 +222,12 @@ export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Pr
         const choice = response.choices[0];
         return { content: replyContent(choice?.message.content), response };
       } catch (error) {
-        const apiError = error instanceof APIError ? toNexusApiError(error) : null;
+        const apiError = error instanceof APIError ? toNexusApiError(error, route.provider ?? null) : null;
+        if (apiError && fallback && route !== fallback && isCapError(apiError)) {
+          nexusCappedUntil = Date.now() + (apiError.resetsInSeconds ? apiError.resetsInSeconds * 1000 : CAP_SKIP_DEFAULT_MS);
+          route = fallback;
+          continue;
+        }
         if (apiError && !transportRetried && isTransportError(apiError)) {
           transportRetried = true;
           emit(input, { ...base, status: "retry" });
@@ -226,7 +259,8 @@ export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Pr
       emit(input, {
         ...base,
         status: "done",
-        model: response.model || model,
+        model: response.model || route.model,
+        ...(route.provider ? { provider: route.provider } : {}),
         promptTokens: response.usage?.prompt_tokens ?? 0,
         completionTokens: response.usage?.completion_tokens ?? 0,
         ms: Date.now() - startedAt,
@@ -239,7 +273,7 @@ export async function callJson<T extends z.ZodType>(input: CallJsonInput<T>): Pr
         messages.push({ role: "user", content: `${RETRY_NOTE}\n\nProblem: ${error.message}` });
         continue;
       }
-      const finalError = error instanceof APIError ? toNexusApiError(error) : failure;
+      const finalError = error instanceof APIError ? toNexusApiError(error, route.provider ?? null) : failure;
       giveUp(finalError);
     }
   }

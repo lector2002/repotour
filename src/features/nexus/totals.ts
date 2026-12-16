@@ -40,14 +40,14 @@ export function computeTotals(events: NexusEvent[]): Totals {
 }
 
 export function modelCounts(events: NexusEvent[]): ModelTotals[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, ModelTotals>();
   for (const event of events) {
     if (!isModelEvent(event) || !event.model) continue;
-    counts.set(event.model, (counts.get(event.model) ?? 0) + 1);
+    const key = `${event.model}\u0000${event.provider ?? ""}`;
+    const entry = counts.get(key) ?? { model: event.model, ...(event.provider ? { provider: event.provider } : {}), calls: 0 };
+    counts.set(key, { ...entry, calls: entry.calls + 1 });
   }
-  return [...counts.entries()]
-    .map(([model, calls]) => ({ model, calls }))
-    .sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model));
+  return [...counts.values()].sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model));
 }
 
 export function formatTokens(value: number): string {

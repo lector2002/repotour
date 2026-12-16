@@ -1,4 +1,5 @@
 import type { ActorIcon, TourSpec, VideoScript } from "@/contracts";
+import { providerLabel } from "@/features/nexus/provider";
 import { languageForPath } from "@/features/player/languages";
 import { highlightFile } from "@/features/player/highlighter";
 import type { Depth } from "@/features/player/types";
@@ -64,6 +65,7 @@ export type PreparedTour = {
   steps: PreparedStep[];
   startHere: { file: string; why: string }[];
   timeline: { scenes: Scene[]; totalMs: number; slots: Slot[] };
+  credit: string;
 };
 
 const FALLBACK_CAPTION: Record<Depth, string> = {
@@ -181,5 +183,8 @@ export async function prepareTour(
     steps,
     startHere: script.startHere,
     timeline: { scenes: timeline.scenes, totalMs, slots: timeline.slots },
+    credit: script.provider
+      ? `Made with RepoTour, written by ${providerLabel(script)}`
+      : "Made with RepoTour, routed by Fireworks Nexus",
   };
 }

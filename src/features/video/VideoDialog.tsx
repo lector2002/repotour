@@ -28,7 +28,7 @@ type JobReply = {
 const DEPTH_WORD: Record<Depth, string> = { beginner: "Beginner", developer: "Developer", expert: "Expert" };
 const POLL_MS = 500;
 const VOICE_NOTICE = "The voice could not be made, so this video has captions only.";
-const SCRIPT_NOTICE = "Nexus was busy, so this video uses a simpler script.";
+const SCRIPT_NOTICE = "The model was busy, so this video uses a simpler script.";
 
 declare global {
   interface Window {
@@ -268,7 +268,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold leading-tight text-text">Make video</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  A 60 to 90 s captioned explainer, written by Nexus. Sound-off friendly; rendered on the server.
+                  A 60 to 90 s captioned explainer, written by an open model. Sound-off friendly; rendered on the server.
                 </p>
               </div>
               <button

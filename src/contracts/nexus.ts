@@ -29,6 +29,7 @@ export const nexusEventSchema = z.object({
   label: z.string(),
   status: nexusStatusSchema,
   model: z.string().optional(),
+  provider: z.string().optional(),
   promptTokens: z.number().int().nonnegative().optional(),
   completionTokens: z.number().int().nonnegative().optional(),
   ms: z.number().nonnegative().optional(),
