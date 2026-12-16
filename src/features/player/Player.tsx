@@ -262,8 +262,6 @@ export function Player({
         repo={repo}
         spec={spec}
         code={code}
-        depth={depth}
-        onDepth={setDepth}
         onClose={() => setVideo(false)}
       />
     </div>

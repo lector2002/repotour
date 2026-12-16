@@ -11,6 +11,7 @@ const STAGE_OF_EVENT: Record<NexusStage, number> = {
   tour: 2,
   depth: 2,
   ask: 2,
+  video: 2,
 };
 
 const REPLAY_MESSAGE = "Replaying recorded run";

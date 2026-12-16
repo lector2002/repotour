@@ -1,0 +1,34 @@
+PASS desktop /nope/page: body background is dark — rgb(10, 12, 16)
+PASS desktop /nope/page: a link to / is visible
+PASS desktop missing repo: heading within 20 s
+PASS desktop missing repo: form holds owner/repo — lector2002/this-repo-does-not-exist-zz9
+PASS desktop missing repo: 3+ tour links — 4 links
+PASS desktop missing repo: no waiting text — 0 matches
+PASS desktop cap: heading visible
+PASS desktop cap: express tour link visible
+PASS desktop loading: skeleton within 1 s — 131 ms
+PASS desktop loading: the map follows
+PASS desktop running: stage 01 Read files visible
+PASS desktop running: no "0 / ?" text — 0 matches
+PASS desktop analysis done: Open the tour is inside the viewport without scrolling — at 360,303 154x56
+PASS desktop bad URL: input is aria-invalid — true
+PASS desktop bad URL: message uses the error colour — rgb(248, 113, 113)
+PASS phone /nope/page: body background is dark — rgb(10, 12, 16)
+PASS phone /nope/page: a link to / is visible
+PASS phone missing repo: heading within 20 s
+PASS phone missing repo: form holds owner/repo — lector2002/this-repo-does-not-exist-zz9
+PASS phone missing repo: 3+ tour links — 4 links
+PASS phone missing repo: no waiting text — 0 matches
+PASS phone cap: heading visible
+PASS phone cap: express tour link visible
+PASS phone loading: skeleton within 1 s — 136 ms
+PASS phone loading: the map follows
+PASS phone running: stage 01 Read files visible
+PASS phone running: no "0 / ?" text — 0 matches
+PASS phone analysis done: Open the tour is inside the viewport without scrolling — at 16,319 154x56
+PASS phone bad URL: input is aria-invalid — true
+PASS phone bad URL: message uses the error colour — rgb(248, 113, 113)
+PASS phone analysis: no horizontal page overflow — 0 px
+PASS phone analysis: no clipped event rows — 0 rows clipped
+
+32/32 checks passed

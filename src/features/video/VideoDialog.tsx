@@ -1,15 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { TourSpec } from "@/contracts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TourSpec, VideoScript } from "@/contracts";
 import { DepthControl } from "@/features/player/DepthControl";
 import type { Depth } from "@/features/player/types";
-import { MAP_VIEW } from "./canvasDraw";
+import { loadFonts, type LoadedFonts } from "./fonts";
+import { FRAME_HEIGHT, FRAME_WIDTH } from "./layout";
 import { prepareTour, type PreparedTour } from "./prepare";
 import { createCanvas, recordVideo } from "./recordVideo";
 import { renderFrame } from "./renderFrame";
-import { INTRO_MS, buildTimeline } from "./timeline";
 
 type Props = {
   open: boolean;
@@ -17,8 +17,6 @@ type Props = {
   repo: string;
   spec: TourSpec;
   code: Record<string, string>;
-  depth: Depth;
-  onDepth: (depth: Depth) => void;
   onClose: () => void;
 };
 
@@ -27,21 +25,64 @@ type Progress = { elapsedMs: number; totalMs: number };
 type Result = { url: string; mime: string; extension: "mp4" | "webm" };
 
 const DEPTH_WORD: Record<Depth, string> = { beginner: "Beginner", developer: "Developer", expert: "Expert" };
+const BITRATE = 10_000_000;
+
+const VOICE_NOTICE = "The voice could not be made, so this video has captions only.";
+
+type VoiceLine = { key: string; durationMs: number; wav: string };
+type VoiceReply = { lines: VoiceLine[]; notice: string | null };
+
+declare global {
+  interface Window {
+    __repotourPreview?: (tMs: number) => string;
+    __repotourScenes?: { kind: string; startMs: number; durationMs: number }[];
+    __repotourVoice?: { key: string; startMs: number; durationMs: number; audioMs: number | null }[];
+  }
+}
 
 function seconds(ms: number): number {
   return Math.round(ms / 1000);
 }
 
-function posterFor(prepared: PreparedTour): string | null {
+function bigPictureStart(prepared: PreparedTour): number {
+  const scene = prepared.timeline.scenes.find((entry) => entry.kind === "big-picture");
+  return scene ? scene.startMs + 3000 : 3000;
+}
+
+function posterFor(prepared: PreparedTour, fonts: LoadedFonts): string | null {
   try {
     const canvas = createCanvas();
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    renderFrame(ctx, prepared, INTRO_MS + 1200);
+    renderFrame(ctx, prepared, fonts, bigPictureStart(prepared));
     return canvas.toDataURL("image/png");
   } catch {
     return null;
   }
+}
+
+function exposeHooks(prepared: PreparedTour, fonts: LoadedFonts, durations: Record<string, number>): void {
+  if (typeof window === "undefined") return;
+  window.__repotourScenes = prepared.timeline.scenes.map((scene) => ({
+    kind: scene.kind,
+    startMs: scene.startMs,
+    durationMs: scene.durationMs,
+  }));
+  window.__repotourVoice = prepared.timeline.slots
+    .filter((slot) => slot.key !== "picture-hold" && slot.key !== "flow-tail")
+    .map((slot) => ({
+      key: slot.key,
+      startMs: slot.startMs,
+      durationMs: slot.durationMs,
+      audioMs: durations[slot.key] ?? null,
+    }));
+  window.__repotourPreview = (tMs: number) => {
+    const canvas = createCanvas();
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+    renderFrame(ctx, prepared, fonts, tMs);
+    return canvas.toDataURL("image/png");
+  };
 }
 
 function CloseIcon() {
@@ -52,19 +93,100 @@ function CloseIcon() {
   );
 }
 
-export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onClose }: Props) {
+async function fetchScript(owner: string, repo: string, signal: AbortSignal): Promise<{ script: VideoScript; notice: string | null }> {
+  const response = await fetch("/api/video-script", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ owner, repo }),
+    signal,
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok || !body || typeof body !== "object" || !("script" in body)) {
+    const message = body && typeof body === "object" && "message" in body && typeof (body as { message: unknown }).message === "string"
+      ? (body as { message: string }).message
+      : "The video script could not be generated.";
+    throw new Error(message);
+  }
+  const payload = body as { script: VideoScript; notice?: string };
+  return { script: payload.script, notice: payload.notice ?? null };
+}
+
+async function fetchVoice(owner: string, repo: string, depth: Depth, signal: AbortSignal): Promise<VoiceReply> {
+  try {
+    const response = await fetch("/api/video-voice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ owner, repo, depth }),
+      signal,
+    });
+    const body = (await response.json().catch(() => null)) as { lines?: VoiceLine[]; notice?: string } | null;
+    if (!response.ok || !body || !Array.isArray(body.lines)) {
+      return { lines: [], notice: body?.notice ?? VOICE_NOTICE };
+    }
+    return { lines: body.lines, notice: body.notice ?? null };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return { lines: [], notice: VOICE_NOTICE };
+  }
+}
+
+function audioContextForDecode(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    return new Ctor();
+  } catch {
+    return null;
+  }
+}
+
+async function decodeVoice(lines: VoiceLine[]): Promise<{ buffers: Map<string, AudioBuffer>; durations: Record<string, number>; notice: string | null }> {
+  const buffers = new Map<string, AudioBuffer>();
+  const durations: Record<string, number> = {};
+  if (lines.length === 0) return { buffers, durations, notice: null };
+  const ctx = audioContextForDecode();
+  if (!ctx) return { buffers, durations, notice: VOICE_NOTICE };
+  try {
+    for (const line of lines) {
+      const binary = atob(line.wav);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const buffer = await ctx.decodeAudioData(data);
+      buffers.set(line.key, buffer);
+      durations[line.key] = Math.max(1, Math.round(buffer.duration * 1000));
+    }
+  } catch {
+    return { buffers: new Map(), durations: {}, notice: VOICE_NOTICE };
+  } finally {
+    void ctx.close().catch(() => undefined);
+  }
+  return { buffers, durations, notice: null };
+}
+
+export function VideoDialog({ open, owner, repo, spec, code, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>("setup");
+  const [videoDepth, setVideoDepth] = useState<Depth>("beginner");
+  const [voice, setVoice] = useState(true);
+  const [preparingText, setPreparingText] = useState("Writing the video script with Nexus…");
   const [progress, setProgress] = useState<Progress>({ elapsedMs: 0, totalMs: 0 });
   const [result, setResult] = useState<Result | null>(null);
   const [poster, setPoster] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [depthOpen, setDepthOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const urlRef = useRef<string | null>(null);
 
-  const estimateMs = useMemo(() => buildTimeline(spec, depth).totalMs, [spec, depth]);
+  useEffect(() => {
+    if (open) {
+      setVideoDepth("beginner");
+      setVoice(true);
+    }
+  }, [open]);
 
   const releaseUrl = useCallback(() => {
     if (urlRef.current) {
@@ -82,6 +204,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
     setResult(null);
     setPoster(null);
     setError(null);
+    setNotice(null);
     setProgress({ elapsedMs: 0, totalMs: 0 });
     setDepthOpen(false);
     setPhase("setup");
@@ -91,22 +214,50 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
     releaseUrl();
     setResult(null);
     setError(null);
+    setNotice(null);
+    setPreparingText("Writing the video script with Nexus…");
     setPhase("preparing");
     const controller = new AbortController();
     abortRef.current = controller;
     const canvas = canvasRef.current ?? createCanvas();
     try {
-      const prepared: PreparedTour = await prepareTour(spec, code, depth, {
-        width: MAP_VIEW.width,
-        height: MAP_VIEW.height,
-      });
+      const { script, notice: scriptNotice } = await fetchScript(owner, repo, controller.signal);
       if (controller.signal.aborted) return;
-      setPoster(posterFor(prepared));
+
+      let buffers: Map<string, AudioBuffer> | undefined;
+      let durations: Record<string, number> = {};
+      let voiceNotice: string | null = null;
+      if (voice) {
+        setPreparingText("Recording the voice…");
+        const reply = await fetchVoice(owner, repo, videoDepth, controller.signal);
+        if (controller.signal.aborted) return;
+        voiceNotice = reply.notice;
+        if (reply.lines.length > 0) {
+          const decoded = await decodeVoice(reply.lines);
+          if (controller.signal.aborted) return;
+          if (decoded.notice) voiceNotice = decoded.notice;
+          if (decoded.buffers.size > 0) {
+            buffers = decoded.buffers;
+            durations = decoded.durations;
+          }
+        }
+      }
+      setNotice(voiceNotice ?? scriptNotice);
+
+      const fonts = await loadFonts();
+      const prepared = await prepareTour(spec, code, script, videoDepth, durations);
+      if (controller.signal.aborted) return;
+      exposeHooks(prepared, fonts, durations);
+
+      setPoster(posterFor(prepared, fonts));
       setProgress({ elapsedMs: 0, totalMs: prepared.timeline.totalMs });
       setPhase("recording");
       const output = await recordVideo(prepared, {
         canvas,
+        fonts,
+        bitrate: BITRATE,
         signal: controller.signal,
+        audio: buffers,
         onProgress: (_, elapsedMs, totalMs) => setProgress({ elapsedMs, totalMs }),
       });
       const url = URL.createObjectURL(output.blob);
@@ -121,7 +272,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
       setError(caught instanceof Error ? caught.message : "The render failed.");
       setPhase("error");
     }
-  }, [code, depth, releaseUrl, spec]);
+  }, [code, owner, repo, releaseUrl, spec, videoDepth, voice]);
 
   const cancel = useCallback(() => {
     abortRef.current?.abort();
@@ -187,7 +338,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold leading-tight text-text">Make video</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  Renders in this tab with the player&apos;s narration. About 90 s; keep the tab visible.
+                  A 60 to 90 s captioned explainer, written by Nexus. Sound-off friendly; keep the tab visible.
                 </p>
               </div>
               <button
@@ -205,7 +356,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2 text-sm text-muted">
                   <span>
-                    Depth: <span className="text-text">{DEPTH_WORD[depth]}</span>
+                    Depth: <span className="text-text">{DEPTH_WORD[videoDepth]}</span>
                   </span>
                   <button
                     type="button"
@@ -216,14 +367,26 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
                     Change
                   </button>
                 </div>
-                {depthOpen ? <DepthControl depth={depth} onChange={onDepth} /> : null}
+                {depthOpen ? <DepthControl depth={videoDepth} onChange={setVideoDepth} /> : null}
+                <label className="flex w-fit items-center gap-2 text-sm text-muted">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={voice}
+                    onChange={(event) => setVoice(event.target.checked)}
+                    className="h-4 w-4 accent-accent"
+                  />
+                  <span>
+                    Voice: <span className="text-text">{voice ? "On" : "Off"}</span>
+                  </span>
+                </label>
                 <button
                   type="button"
                   onClick={render}
                   disabled={busy}
                   className="flex h-11 w-fit items-center rounded-lg bg-accent px-5 text-sm font-semibold text-bg hover:bg-accent-glow disabled:opacity-50"
                 >
-                  {phase === "preparing" ? "Preparing…" : "Render"}
+                  {phase === "preparing" ? preparingText : "Render"}
                 </button>
               </div>
             ) : null}
@@ -231,8 +394,8 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
             <div className={busy || phase === "done" ? "flex flex-col gap-3" : "hidden"}>
               <canvas
                 ref={canvasRef}
-                width={1280}
-                height={720}
+                width={FRAME_WIDTH}
+                height={FRAME_HEIGHT}
                 className={busy ? "aspect-video w-full rounded-xl bg-surface ring-1 ring-border" : "hidden"}
               />
               {busy ? (
@@ -243,7 +406,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-mono text-sm tabular-nums text-muted">
                       {phase === "preparing"
-                        ? "Preparing the frames…"
+                        ? preparingText
                         : `${seconds(progress.elapsedMs)} s / ${seconds(progress.totalMs)} s`}
                     </span>
                     <button type="button" onClick={cancel} className="flex min-h-6 items-center text-sm font-medium text-muted hover:text-text">
@@ -256,6 +419,11 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
 
             {phase === "done" && result ? (
               <div className="flex flex-col gap-3">
+                {notice ? (
+                  <p className="text-sm text-warning">
+                    {notice === VOICE_NOTICE ? VOICE_NOTICE : "Nexus was busy, so this video uses a simpler script."}
+                  </p>
+                ) : null}
                 <video
                   src={result.url}
                   poster={poster ?? undefined}
@@ -266,7 +434,7 @@ export function VideoDialog({ open, owner, repo, spec, code, depth, onDepth, onC
                 />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-mono text-sm tabular-nums text-muted">
-                    {result.extension.toUpperCase()} · {Math.round(estimateMs / 1000)} s
+                    {result.extension.toUpperCase()} · {seconds(progress.totalMs)} s
                   </p>
                   <div className="flex items-center gap-2">
                     <button

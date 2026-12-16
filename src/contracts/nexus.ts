@@ -8,6 +8,7 @@ export const nexusStageSchema = z.enum([
   "tour",
   "depth",
   "ask",
+  "video",
 ]);
 
 export const nexusStatusSchema = z.enum(["running", "done", "error", "retry"]);

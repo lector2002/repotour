@@ -1,0 +1,90 @@
+PASS desktop step 1: map width > 700px — 807x732
+PASS desktop step 1: current module inside map viewport — node at 320,326 200x64
+PASS desktop step 1: current module width >= 150px — 200px
+PASS desktop step 1: module label >= 13px on screen — 14.0px
+PASS desktop step 1: step title is one line — 25px / 25px "Start with the big picture"
+PASS desktop step 1: no page errors
+PASS desktop step 3: map width > 700px — 807x732
+PASS desktop step 3: current module inside map viewport — node at 320,566 200x64
+PASS desktop step 3: current module width >= 150px — 200px
+PASS desktop step 3: module label >= 13px on screen — 14.0px
+PASS desktop step 3: no page errors
+PASS phone step 1: map is a 160px strip and shows current module — h=160 node=133px
+PASS phone step 1: no horizontal scroll
+PASS phone step 1: Make video button is visible in the top bar — 40x44 at x=338
+PASS phone step 1: column order is map, step card, Ask row, code — code top 597px
+PASS phone step 1: code panel top is under 1.6 viewport heights — 597px < 1350px
+PASS phone step 1: Expand map button does not intersect any node — clear
+PASS phone step 1: Ask row does not intersect the code panel — clear
+PASS phone step 1: transport is at most 112px tall with a solid background — 76px alpha 1
+PASS phone step 1: transport pads the safe area at the bottom — padding 8px
+PASS phone step 1: current node centered in the middle 60% — x=0.65 y=0.58
+PASS phone step 1: transport shows the step counter — 1/13
+PASS phone step 1: step counter does not overlap the last dot — counter 341 last dot 333 overflow visible
+PASS phone step 1: code panel visible after scrolling — y=405 h=439
+PASS phone step 1: transport bar does not cover content — panel bottom cleared at page end
+PASS phone step 1: Ask box sits above the transport at page end — ask 301 <= transport 768
+PASS phone step 1: no page errors
+PASS phone step 3: map is a 160px strip and shows current module — h=160 node=114px
+PASS phone step 3: no horizontal scroll
+PASS phone step 3: Make video button is visible in the top bar — 40x44 at x=338
+PASS phone step 3: column order is map, step card, Ask row, code — code top 622px
+PASS phone step 3: code panel top is under 1.6 viewport heights — 622px < 1350px
+PASS phone step 3: Expand map button does not intersect any node — clear
+PASS phone step 3: Ask row does not intersect the code panel — clear
+PASS phone step 3: transport is at most 112px tall with a solid background — 76px alpha 1
+PASS phone step 3: transport pads the safe area at the bottom — padding 8px
+PASS phone step 3: current node centered in the middle 60% — x=0.62 y=0.79
+PASS phone step 3: transport shows the step counter — 3/13
+PASS phone step 3: step counter does not overlap the last dot — counter 341 last dot 333 overflow visible
+PASS phone step 3: code panel visible after scrolling — y=405 h=439
+PASS phone step 3: transport bar does not cover content — panel bottom cleared at page end
+PASS phone step 3: Ask box sits above the transport at page end — ask 301 <= transport 768
+PASS phone step 3: no page errors
+PASS narration: step card keeps the whole text reachable — 352/184px auto
+PASS narration: the last sentence can be scrolled into view — ends "alue may be a different module entirely."
+PASS narration: no page errors
+PASS camera: playback zooms onto the current step — scale 1.000
+PASS camera: no page errors
+PASS ask step 3: answer arrives with a ref chip within 60 s — index.js:9-11 in 2.7s
+PASS ask step 3: answer text is 2+ sentences — You reach this file whenever any consumer calls …
+PASS ask step 3: ref chip drives the code panel and map glow — panel "index.jsLines 9–11" glow "entry-point"
+PASS ask step 3: no page errors
+PASS map step 1: every module is inside the map frame — 14/14 inside
+PASS map step 1: attribution does not cover a module — clear
+PASS map step 1: no page errors
+PASS map step 6: every module is inside the map frame — 14/14 inside
+PASS map step 6: attribution does not cover a module — clear
+PASS map step 6: no page errors
+PASS map step 13: every module is inside the map frame — 14/14 inside
+PASS map step 13: attribution does not cover a module — clear
+PASS map step 13: no page errors
+PASS popover desktop: module popover is visible and inside the viewport — 286,326 260x233
+PASS popover desktop: module popover does not overlap the step card or code panel — clear
+PASS popover desktop: no page errors
+PASS popover phone: module popover is visible and inside the viewport — 0,581 390x187
+PASS popover phone: no page errors
+PASS overlay desktop: Escape closes Make video and returns focus to Make video — opened=true focusIn=true closed=true focus="Make video"
+PASS overlay desktop: Escape closes Nexus run and returns focus to Nexus — opened=true focusIn=true closed=true focus="Nexus"
+PASS overlay desktop: overlay Escape no page errors
+PASS overlay phone: Escape closes Make video and returns focus to Make video — opened=true focusIn=true closed=true focus="Make video"
+PASS overlay phone: Escape closes Nexus run and returns focus to Nexus — opened=true focusIn=true closed=true focus="Nexus"
+PASS overlay phone: overlay Escape no page errors
+PASS narration expert: no raw backticks and inline code is rendered — 6 code elements, backticks 0
+PASS ask open: the code panel keeps at least 280px — 357px
+PASS narration expert: no page errors
+PASS phone targets: every visible button is at least 24x24 — 26 buttons
+PASS phone targets: primary controls are at least 44px tall — all primary controls >= 44px
+PASS phone targets: step track keeps one 24px button per step named Go to step N — 13 steps, min height 24px
+PASS step track: one tick element per step — 13 ticks for 13 steps
+PASS phone layout: code panel starts under 1.0 viewport height — 622px < 844px
+PASS phone dock: at most 72px plus the safe-area inset — 76px (inset 8px)
+PASS phone layout: no horizontal page overflow
+PASS phone map overlay: Expand map fits every module inside the viewport — 14/14 nodes inside
+PASS phone map overlay: Close map closes the overlay
+PASS phone targets: no page errors
+PASS map edges: an import edge runs in the gap between modules — 40/58 edges in a gap
+PASS map edges: the viewport zoom is at least 0.55 — zoom 1.000
+PASS map edges: no page errors
+
+88/88 checks passed

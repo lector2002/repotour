@@ -14,7 +14,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - Landing > repo input - `src/app/page.tsx`
 - Analysis > live Nexus panel - `src/features/nexus/`, `src/app/api/analyze/route.ts`
 - Tour > player (map, code, narration, depth, ask) - `src/app/tour/[owner]/[repo]/page.tsx`, `src/features/player/`
-- Tour > video export - `src/features/video/`
+- Tour > video export - `src/features/video/` (scene renderer), `src/server/video/` (Nexus video script, Kokoro voice), `src/app/api/video-script/`, `src/app/api/video-voice/`
 
 ## Key Files
 - `src/contracts/` - zod schemas: TourSpec, NexusEvent, etc.
@@ -34,6 +34,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - 2026-12-15: Repos with 150+ files: any module over 15% of files is split by folder, name token, import clusters (`src/server/analyze/splitModules.ts`). Smaller repos keep the model's modules.
 - 2026-12-15: Summary cache stores the original call (model, tokens, ms); entries without it are re-called. Replays show every call.
 - 2026-12-15: Owner: open models only, routed by Nexus Auto. Do not add closed-model keys or change routing.
+- 2026-12-16: Explainer video is scene-based at 1920x1080: title, "In one picture" story, big picture (max 5 parts), main flow, 3 to 4 code steps with one focus line, start-here summary. Scene text from one Nexus `video` call (cached `video-script.json`, versioned); voice from Kokoro-82M (open, local, kokoro-js fp32) cached as WAV per depth; Beginner by default. Preview hooks `window.__repotourPreview/__repotourScenes`; sheets with `scripts/video-frames.mjs`, full renders with `scripts/video-record.mjs`.
 
 ## Visual direction: "Annotated source" (round 3, 2026-12-15)
 One direction for every screen (landing, analysis, status, 404, player, drawer, dialogs, video canvas). A dark editor that reads like annotated source: graphite surfaces, warm-white text, one accent for one job (the current step and the one primary action), code as the hero. No glows, no neon, no glass.
@@ -53,6 +54,7 @@ One direction for every screen (landing, analysis, status, 404, player, drawer, 
 - Done 2026-12-15: milestones 1-4 (ingest + per-file analysis, tour spec, player + Ask, video export); e2e proof in `output/proof/<owner>__<repo>/`.
 - Done 2026-12-15 round 2: polish items 1-5, e2e express + local/self 13/13, proof in `output/proof/polish/`.
 - Done 2026-12-16 round 3: bug hunt (`output/bugs.md`, 20 bugs, all fixed) and the "Annotated source" redesign on every screen (R3-1 to R3-9), independent review before and after (`output/round3/review-*.md`), checks: `scripts/check-player.mjs`, `scripts/check-states.mjs` (new), e2e.
-- Pending: video polish ideas, more repos. ripgrep (Rust) has a fresh tour since round 3.
+- Done 2026-12-16 video round: explainer video rebuilt (Droid V1 to V6, `output/video/`), independent non-developer review twice.
+- Pending: more repos. ripgrep (Rust) has a fresh tour since round 3.
 - Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC).
 - Demo (it was found down at the start of round 3, cause unknown): `npm run build`, then `npm start` as a detached process on 4000 + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off` and stop the node process on port 4000.

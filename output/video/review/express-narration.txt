@@ -1,0 +1,16 @@
+A small toolkit that builds websites and apps that talk over the web.
+The main brain: it greets every request and picks what runs.
+Helpers that describe what the visitor asked for.
+Helpers that send the answer back to the visitor.
+Turns templates into finished web pages.
+The one file everyone loads to use Express.
+Quiet background helpers everything relies on.
+The app greets the request and chooses what to run.
+Helpers read the visitor's browser, address, and choices.
+The reply is built and sent back safely.
+A template becomes the page the visitor sees.
+Every visit lands here first, and the app picks what to run.
+Details like the visitor's address are read only when needed.
+The reply goes out, with careful checks if something breaks.
+A template file is found and turned into a finished page.
+Start reading here: Readme.md first.

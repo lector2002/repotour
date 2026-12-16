@@ -1,6 +1,7 @@
-import { FRAME_HEIGHT, FRAME_WIDTH } from "./canvasDraw";
+import { FRAME_HEIGHT, FRAME_WIDTH } from "./layout";
 import type { PreparedTour } from "./prepare";
 import { renderFrame } from "./renderFrame";
+import type { LoadedFonts } from "./fonts";
 
 export type VideoStatus = "idle" | "recording" | "done" | "error";
 
@@ -20,14 +21,22 @@ export type RecordOptions = {
   signal?: AbortSignal;
   canvas?: HTMLCanvasElement;
   bitrate?: number;
+  fonts?: LoadedFonts;
+  audio?: Map<string, AudioBuffer>;
 };
 
 const MIME_PREFERENCE = ["video/mp4;codecs=avc1", "video/webm;codecs=vp9", "video/webm"];
+const AUDIO_MIME_PREFERENCE = [
+  "video/mp4;codecs=avc1,mp4a.40.2",
+  "video/webm;codecs=vp9,opus",
+  ...MIME_PREFERENCE,
+];
 const FALLBACK_MIME = "video/webm";
-const BITRATE = 5_000_000;
+const BITRATE = 10_000_000;
 
-export function pickMime(supported: (mime: string) => boolean): string {
-  return MIME_PREFERENCE.find((mime) => supported(mime)) ?? FALLBACK_MIME;
+export function pickMime(supported: (mime: string) => boolean, withAudio = false): string {
+  const list = withAudio ? AUDIO_MIME_PREFERENCE : MIME_PREFERENCE;
+  return list.find((mime) => supported(mime)) ?? FALLBACK_MIME;
 }
 
 export function extensionForMime(mime: string): "mp4" | "webm" {
@@ -55,11 +64,25 @@ export async function recordVideo(prepared: PreparedTour, options: RecordOptions
   const canvas = options.canvas ?? createCanvas();
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D is not available.");
+  const fonts: LoadedFonts =
+    options.fonts ?? { sans: "'Instrument Sans', sans-serif", body: "'Inter', sans-serif", mono: "'JetBrains Mono', monospace" };
 
   const totalMs = prepared.timeline.totalMs;
+  const audio = options.audio && options.audio.size > 0 ? options.audio : null;
   const supported = (mime: string) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mime);
-  const mime = pickMime(supported);
   const stream = canvas.captureStream(30);
+  let audioContext: AudioContext | null = null;
+  let audioDestination: MediaStreamAudioDestinationNode | null = null;
+  if (audio) {
+    const AudioContextCtor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AudioContextCtor) {
+      audioContext = new AudioContextCtor();
+      audioDestination = audioContext.createMediaStreamDestination();
+      const track = audioDestination.stream.getAudioTracks()[0];
+      if (track) stream.addTrack(track);
+    }
+  }
+  const mime = pickMime(supported, audioDestination !== null);
   const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: options.bitrate ?? BITRATE });
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (event) => {
@@ -76,7 +99,7 @@ export async function recordVideo(prepared: PreparedTour, options: RecordOptions
   });
 
   const draw = (elapsedMs: number) => {
-    renderFrame(ctx, prepared, elapsedMs);
+    renderFrame(ctx, prepared, fonts, elapsedMs);
     const progress = Math.min(elapsedMs / totalMs, 1);
     state.progress = progress;
     state.durationMs = Math.round(Math.min(elapsedMs, totalMs));
@@ -84,15 +107,43 @@ export async function recordVideo(prepared: PreparedTour, options: RecordOptions
     options.onProgress?.(progress, Math.min(elapsedMs, totalMs), totalMs);
   };
 
-  renderFrame(ctx, prepared, 0);
+  renderFrame(ctx, prepared, fonts, 0);
+  if (audioContext) {
+    try {
+      if (audioContext.state === "suspended") await audioContext.resume();
+    } catch {
+      audioContext = null;
+    }
+  }
   recorder.start(250);
   const startedAt = performance.now();
+  if (audio && audioContext && audioDestination) {
+    const base = audioContext.currentTime;
+    for (const slot of prepared.timeline.slots) {
+      if (!slot.spoken) continue;
+      const buffer = audio.get(slot.key);
+      if (!buffer) continue;
+      const source = audioContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioDestination);
+      source.start(base + slot.startMs / 1000);
+    }
+  }
+
+  const closeAudio = () => {
+    if (audioContext) {
+      void audioContext.close().catch(() => undefined);
+      audioContext = null;
+      audioDestination = null;
+    }
+  };
 
   return new Promise<RecordResult>((resolve, reject) => {
     const finish = () => {
       window.cancelAnimationFrame(raf);
       if (recorder.state !== "inactive") recorder.stop();
       stream.getTracks().forEach((track) => track.stop());
+      window.setTimeout(closeAudio, 300);
     };
 
     const abort = () => {
@@ -126,6 +177,7 @@ export async function recordVideo(prepared: PreparedTour, options: RecordOptions
 
     stopped
       .then((blob) => {
+        closeAudio();
         if (options.signal?.aborted) return;
         state.status = "done";
         state.progress = 1;
@@ -135,6 +187,7 @@ export async function recordVideo(prepared: PreparedTour, options: RecordOptions
         resolve({ blob, mime, extension: extensionForMime(mime) });
       })
       .catch((error: unknown) => {
+        closeAudio();
         state.status = "error";
         state.error = error instanceof Error ? error.message : "The recorder failed.";
         publish({ ...state });

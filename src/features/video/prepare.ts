@@ -1,179 +1,186 @@
-import type { LineRange, Module, ModuleEdge, TourSpec, TourStep } from "@/contracts";
+import type { ActorIcon, TourSpec, VideoScript } from "@/contracts";
 import { languageForPath } from "@/features/player/languages";
-import { NODE_HEIGHT, NODE_WIDTH, layoutModules } from "@/features/player/layout";
-import type { Depth } from "@/features/player/types";
 import { highlightFile } from "@/features/player/highlighter";
-import { windowAround } from "./codeWindow";
-import { buildTimeline, narrationForStep, type Timeline } from "./timeline";
+import type { Depth } from "@/features/player/types";
+import {
+  buildTimeline,
+  codeWindow,
+  gridFor,
+  MAX_FLOW_STOPS,
+  orderParts,
+  type CardBox,
+  type Scene,
+  type Slot,
+} from "./layout";
+
+export const FRAME_WIDTH = 1920;
+export const FRAME_HEIGHT = 1080;
 
 export type CanvasToken = { content: string; color?: string; fontStyle?: number };
 
-export type CodeLine = { number: number; tokens: CanvasToken[] };
+export type CodeLine = { number: number; tokens: CanvasToken[]; focus: boolean };
 
 export type PreparedCode = {
   path: string;
-  windowStart: number;
-  highlight: LineRange;
   lines: CodeLine[];
+  focusLine: number;
+  stepStart: number;
+  stepEnd: number;
 };
 
 export type PreparedStep = {
-  position: number;
-  stepIndex: number;
-  startMs: number;
-  durationMs: number;
-  title: string;
-  moduleName: string;
-  narration: string;
   moduleId: string;
-  edge: { from: string; to: string } | null;
+  file: string;
+  title: string;
+  callout: string;
   code: PreparedCode | null;
-  focus: { x: number; y: number; scale: number };
+  caption: Record<Depth, string>;
 };
 
-export type PreparedModule = {
-  id: string;
-  name: string;
-  fileCount: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+export type PreparedPart = {
+  moduleId: string;
+  label: string;
+  icon: string;
+  caption: Record<Depth, string>;
+};
+
+export type PreparedStory = {
+  actor: string;
+  actorIcon: ActorIcon;
+  input: string;
+  output: string;
+  caption: Record<Depth, string>;
 };
 
 export type PreparedTour = {
   owner: string;
   repo: string;
-  sha: string;
-  title: string;
-  overview: string;
+  fileCount: number;
+  tagline: Record<Depth, string>;
+  story: PreparedStory;
   depth: Depth;
-  modules: PreparedModule[];
-  edges: ModuleEdge[];
-  bounds: { minX: number; minY: number; maxX: number; maxY: number };
-  overviewCamera: { x: number; y: number; scale: number };
+  parts: PreparedPart[];
+  grid: CardBox[];
+  flow: { subject: string; stops: { moduleId: string; caption: Record<Depth, string> }[] } | null;
   steps: PreparedStep[];
-  timeline: Timeline;
+  startHere: { file: string; why: string }[];
+  timeline: { scenes: Scene[]; totalMs: number; slots: Slot[] };
 };
 
-const MAP_FOCUS_FILL = 0.4;
+const FALLBACK_CAPTION: Record<Depth, string> = {
+  beginner: "This part of the code helps the project work.",
+  developer: "This part of the code helps the project work.",
+  expert: "This part of the code helps the project work.",
+};
 
-function firstSentence(text: string): string {
-  const trimmed = text.trim();
-  const match = trimmed.match(/^.*?[.!?](?=\s|$)/);
-  return match ? match[0] : trimmed;
+export function captionAtDepth(caption: Record<Depth, string>, depth: Depth): string {
+  const value = caption[depth];
+  if (value && value.trim()) return value;
+  return caption.developer || caption.beginner || caption.expert || FALLBACK_CAPTION[depth]!;
 }
 
-function focusFor(module: PreparedModule | undefined, mapWidth: number): { x: number; y: number; scale: number } {
-  if (!module) return { x: 0, y: 0, scale: 1 };
-  const scale = Math.min(1.6, Math.max(0.5, (mapWidth * MAP_FOCUS_FILL) / module.width));
-  return { x: module.x + module.width / 2, y: module.y + module.height / 2, scale };
-}
+async function prepareCode(
+  file: string,
+  lines: [number, number],
+  focusLine: number,
+  code: Record<string, string>,
+): Promise<PreparedCode | null> {
+  const source = code[file] ?? "";
+  if (!source.trim()) return null;
 
-function boundsOf(modules: PreparedModule[]) {
-  if (modules.length === 0) return { minX: 0, minY: 0, maxX: 1, maxY: 1 };
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  for (const module of modules) {
-    minX = Math.min(minX, module.x);
-    minY = Math.min(minY, module.y);
-    maxX = Math.max(maxX, module.x + module.width);
-    maxY = Math.max(maxY, module.y + module.height);
-  }
-  return { minX, minY, maxX, maxY };
-}
-
-function overviewCameraFor(modules: PreparedModule[], mapWidth: number, mapHeight: number) {
-  const bounds = boundsOf(modules);
-  const spanX = Math.max(bounds.maxX - bounds.minX, 1);
-  const spanY = Math.max(bounds.maxY - bounds.minY, 1);
-  const scale = Math.min((mapWidth * 0.86) / spanX, (mapHeight * 0.82) / spanY);
-  return {
-    x: (bounds.minX + bounds.maxX) / 2,
-    y: (bounds.minY + bounds.maxY) / 2,
-    scale: Math.min(1.4, Math.max(0.18, scale)),
-  };
-}
-
-async function prepareCode(step: TourStep, code: Record<string, string>): Promise<PreparedCode | null> {
-  const source = code[step.file];
-  if (!source) return null;
   const fileLines = source.split("\n");
-  const { start, end } = windowAround(step.lines, fileLines.length);
-  const windowText = fileLines.slice(start - 1, end).join("\n");
-  const lang = languageForPath(step.file);
-  const tokens = await highlightFile(`${step.file}:${start}-${end}:${windowText.length}`, windowText, lang);
-  const lines: CodeLine[] = windowText.split("\n").map((text, index) => {
+  const start = Math.min(Math.max(lines[0], 1), fileLines.length);
+  const end = Math.max(start, Math.min(lines[1], fileLines.length));
+  const focus = Math.min(Math.max(Math.round(focusLine) || start, start), end);
+  const [windowStart, windowEnd] = codeWindow(focus, [start, end]);
+  const windowText = fileLines.slice(windowStart - 1, windowEnd).join("\n");
+  const lang = languageForPath(file);
+  const tokens = await highlightFile(`${file}:${windowStart}-${windowEnd}`, windowText, lang);
+  const codeLines: CodeLine[] = windowText.split("\n").map((text, index) => {
     const rowTokens = tokens[index] ?? [{ content: text, offset: 0 }];
+    const number = windowStart + index;
     return {
-      number: start + index,
+      number,
+      focus: number === focus,
       tokens: rowTokens.map((token) => ({ content: token.content, color: token.color, fontStyle: token.fontStyle })),
     };
   });
-  return { path: step.file, windowStart: start, highlight: step.lines, lines };
+  return { path: file, lines: codeLines, focusLine: focus, stepStart: start, stepEnd: end };
 }
 
-function preparedModules(modules: Module[], edges: ModuleEdge[]): PreparedModule[] {
-  const positions = layoutModules(modules, edges);
-  return modules.map((module) => {
-    const position = positions.get(module.id) ?? { x: 0, y: 0 };
-    return {
-      id: module.id,
-      name: module.name,
-      fileCount: module.files.length,
-      x: position.x,
-      y: position.y,
-      width: NODE_WIDTH,
-      height: NODE_HEIGHT,
-    };
-  });
+function moduleForFile(spec: TourSpec, file: string): string {
+  return spec.modules.find((module) => module.files.includes(file))?.id ?? spec.modules[0]?.id ?? "";
 }
 
 export async function prepareTour(
   spec: TourSpec,
   code: Record<string, string>,
+  script: VideoScript,
   depth: Depth,
-  map: { width: number; height: number },
+  durations?: Record<string, number>,
 ): Promise<PreparedTour> {
-  const timeline = buildTimeline(spec, depth);
-  const modules = preparedModules(spec.modules, spec.moduleEdges);
-  const byId = new Map(modules.map((module) => [module.id, module]));
-  const moduleName = new Map(spec.modules.map((module) => [module.id, module.name]));
+  const byId = new Set(spec.modules.map((module) => module.id));
 
+  const rawParts = script.parts
+    .filter((part) => byId.has(part.moduleId))
+    .map((part) => ({
+      moduleId: part.moduleId,
+      label: part.label,
+      icon: part.icon,
+      caption: part.caption as Record<Depth, string>,
+    }));
+
+  const stops =
+    script.flow?.stops
+      .filter((stop) => rawParts.some((part) => part.moduleId === stop.moduleId))
+      .map((stop) => ({ moduleId: stop.moduleId, caption: stop.caption as Record<Depth, string> })) ?? [];
+  const flow = stops.length >= 2 && script.flow ? { subject: script.flow.subject, stops } : null;
+
+  const parts = orderParts(rawParts, flow);
+
+  const timeline = buildTimeline({
+    tagline: script.tagline,
+    flow,
+    partCount: parts.length,
+    stepCount: script.steps.length,
+    durations,
+  });
+
+  const keptParts = parts.slice(0, timeline.partCount);
+  const keptStops = flow ? flow.stops.slice(0, MAX_FLOW_STOPS) : null;
+  const keptFlow = flow && keptStops && keptStops.length >= 2 ? { subject: flow.subject, stops: keptStops } : null;
   const steps: PreparedStep[] = [];
-  for (const segment of timeline.segments) {
-    if (segment.kind !== "step") continue;
-    const step = spec.steps[segment.stepIndex];
-    if (!step) continue;
+  for (const scriptStep of script.steps.slice(0, timeline.stepCount)) {
     steps.push({
-      position: segment.position,
-      stepIndex: segment.stepIndex,
-      startMs: segment.startMs,
-      durationMs: segment.durationMs,
-      title: step.title,
-      moduleName: moduleName.get(step.moduleId) ?? step.moduleId,
-      narration: narrationForStep(step, depth),
-      moduleId: step.moduleId,
-      edge: step.edge ?? null,
-      code: await prepareCode(step, code),
-      focus: focusFor(byId.get(step.moduleId), map.width),
+      moduleId: moduleForFile(spec, scriptStep.file),
+      file: scriptStep.file,
+      title: scriptStep.title,
+      callout: scriptStep.callout,
+      code: await prepareCode(scriptStep.file, scriptStep.lines, scriptStep.focusLine, code),
+      caption: scriptStep.caption as Record<Depth, string>,
     });
   }
+
+  const totalMs = timeline.scenes.reduce((sum, scene) => sum + scene.durationMs, 0);
 
   return {
     owner: spec.meta.owner,
     repo: spec.meta.repo,
-    sha: spec.meta.sha,
-    title: `${spec.meta.owner}/${spec.meta.repo}`,
-    overview: firstSentence(spec.overview),
+    fileCount: spec.meta.fileCount,
+    tagline: script.tagline as Record<Depth, string>,
+    story: {
+      actor: script.story.actor,
+      actorIcon: script.story.actorIcon,
+      input: script.story.input,
+      output: script.story.output,
+      caption: script.story.caption as Record<Depth, string>,
+    },
     depth,
-    modules,
-    edges: spec.moduleEdges,
-    bounds: boundsOf(modules),
-    overviewCamera: overviewCameraFor(modules, map.width, map.height),
+    parts: keptParts,
+    grid: gridFor(keptParts.length),
+    flow: keptFlow,
     steps,
-    timeline,
+    startHere: script.startHere,
+    timeline: { scenes: timeline.scenes, totalMs, slots: timeline.slots },
   };
 }
