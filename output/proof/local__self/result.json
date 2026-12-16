@@ -1,14 +1,14 @@
 {
   "repo": "local/self",
   "baseUrl": "http://localhost:4010",
-  "startedAt": "2026-12-16T13:22:35.594Z",
+  "startedAt": "2026-12-16T15:22:05.027Z",
   "steps": [
     {
       "step": 1,
       "name": "landing-url-typed",
       "file": "01-landing-url-typed.png",
       "pass": true,
-      "ms": 911,
+      "ms": 1092,
       "detail": "typed local/self"
     },
     {
@@ -16,15 +16,15 @@
       "name": "analysis-nexus-streaming",
       "file": "02-analysis-nexus-streaming.png",
       "pass": true,
-      "ms": 5732,
-      "detail": "2 events visible, models: deepseek-v4p1-flash-1017-ultrafast, deepseek-v4.1-flash, deepseek-v4p1-flash-1214-ultrafast, glm-5p3-flash"
+      "ms": 6398,
+      "detail": "25 events visible, models: deepseek-v4p1-flash-1017-ultrafast, deepseek-v4.1-flash, deepseek-v4p1-flash-1214-ultrafast, glm-5p3-flash"
     },
     {
       "step": 3,
       "name": "analysis-finished",
       "file": "03-analysis-finished.png",
       "pass": true,
-      "ms": 123586,
+      "ms": 90100,
       "detail": "player ready via button with 11 modules"
     },
     {
@@ -32,7 +32,7 @@
       "name": "player-step-1",
       "file": "04-player-step-1.png",
       "pass": true,
-      "ms": 994,
+      "ms": 986,
       "detail": "Step 1 / 13"
     },
     {
@@ -40,7 +40,7 @@
       "name": "player-next-twice",
       "file": "05-player-next-twice.png",
       "pass": true,
-      "ms": 2361,
+      "ms": 2181,
       "detail": "Step 3 / 13"
     },
     {
@@ -48,7 +48,7 @@
       "name": "depth-beginner",
       "file": "06-depth-beginner.png",
       "pass": true,
-      "ms": 1064,
+      "ms": 1033,
       "detail": "Beginner narration selected"
     },
     {
@@ -56,7 +56,7 @@
       "name": "depth-expert",
       "file": "07-depth-expert.png",
       "pass": true,
-      "ms": 1070,
+      "ms": 1065,
       "detail": "Expert narration selected"
     },
     {
@@ -64,31 +64,31 @@
       "name": "module-popover",
       "file": "08-module-popover.png",
       "pass": true,
-      "ms": 711,
-      "detail": "Data Contracts11 filesZod schemas and inferred TypeScript types that define ever"
+      "ms": 645,
+      "detail": "Ingest Pipeline19 filesFetches a GitHub tarball or walks the local checkout, fil"
     },
     {
       "step": 9,
       "name": "ask-with-refs",
       "file": "09-ask-with-refs.png",
-      "pass": false,
-      "ms": 120358,
-      "detail": "locator.waitFor: Timeout 120000ms exceeded. Call log:"
+      "pass": true,
+      "ms": 7012,
+      "detail": "2 refs, answer 562 chars"
     },
     {
       "step": 10,
       "name": "nexus-drawer",
       "file": "10-nexus-drawer.png",
       "pass": true,
-      "ms": 1114,
-      "detail": "deepseek-v4p1-flash-1017-ultrafast: 98, deepseek-v4.1-flash: 81, deepseek-v4p1-flash-1214-ultrafast: 13, glm-5p3-flash: 13"
+      "ms": 1261,
+      "detail": "deepseek-v4p1-flash-1017-ultrafast: 98, deepseek-v4.1-flash: 86, deepseek-v4p1-flash-1214-ultrafast: 13, glm-5p3-flash: 13"
     },
     {
       "step": 11,
       "name": "video-rendering",
       "file": "11-video-rendering.png",
       "pass": true,
-      "ms": 51747,
+      "ms": 83627,
       "detail": "recording phase visible"
     },
     {
@@ -96,15 +96,15 @@
       "name": "video-done",
       "file": "12-video-done.png",
       "pass": true,
-      "ms": 42363,
-      "detail": "video/mp4 2.5 MB 69 s"
+      "ms": 48108,
+      "detail": "video/mp4 2.1 MB 68 s"
     },
     {
       "step": 13,
       "name": "phone-player",
       "file": "13-phone-player.png",
       "pass": true,
-      "ms": 2151,
+      "ms": 2779,
       "detail": "390x844, Step 1 / 13"
     }
   ],
@@ -115,7 +115,7 @@
     },
     {
       "model": "deepseek-v4.1-flash",
-      "calls": 81
+      "calls": 86
     },
     {
       "model": "deepseek-v4p1-flash-1214-ultrafast",
@@ -129,10 +129,10 @@
   "video": {
     "file": "tour.mp4",
     "mime": "video/mp4",
-    "size": 2491039,
-    "durationMs": 68500
+    "size": 2112278,
+    "durationMs": 68000
   },
-  "finishedAt": "2026-12-16T13:28:29.883Z",
-  "elapsedMs": 354289,
+  "finishedAt": "2026-12-16T15:26:11.830Z",
+  "elapsedMs": 246803,
   "pageErrors": []
 }

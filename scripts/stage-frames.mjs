@@ -5,9 +5,10 @@ import { chromium } from "playwright";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:4000";
 const [mode = "sheet", owner = "expressjs", repo = "express", arg = ""] = process.argv.slice(2);
-const OUT = join("output", "video", "flat", `${owner}__${repo}`);
+const OUT = join("output", "video", "world", `${owner}__${repo}`);
+const GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: GPU_ARGS });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
@@ -19,15 +20,18 @@ const grab = async (t) => Buffer.from((await page.evaluate((ms) => window.__stag
 
 if (mode === "sheet") {
   const files = [];
+  // Several frames per scene, so the sheet shows each beat's motion and not only its end.
+  const PICKS = { title: [0.8, 3.5], overview: [1.6, 4.0], tile: [0.6, 1.9, 3.4], recap: [1.2, 3.2, 5.0], end: [1.5] };
   for (const scene of stage.scenes) {
-    const pick = scene.kind === "overview" ? 0.45 : scene.kind === "title" ? 0.5 : 0.7;
-    const t = Math.round(scene.startMs + scene.durationMs * pick);
-    const file = join(OUT, `${String(files.length).padStart(2, "0")}-${scene.kind}-${t}.jpg`);
-    await writeFile(file, await grab(t));
-    files.push(file);
+    for (const sec of PICKS[scene.kind] ?? [scene.durationMs / 2000]) {
+      const t = Math.round(scene.startMs + Math.min(sec * 1000, scene.durationMs - 50));
+      const file = join(OUT, `${String(files.length).padStart(2, "0")}-${scene.kind}-${t}.jpg`);
+      await writeFile(file, await grab(t));
+      files.push(file);
+    }
   }
-  for (const [name, width] of [["sheet.jpg", 960]]) {
-    const cols = 2;
+  for (const [name, width] of [["sheet.jpg", 640]]) {
+    const cols = 3;
     const inputs = files.flatMap((file) => ["-i", file]);
     const scaled = files.map((_, i) => `[${i}:v]scale=${width}:-1[v${i}]`).join(";");
     const layout = files.map((_, i) => {

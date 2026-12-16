@@ -22,7 +22,7 @@ vi.mock("@/server/video/voice", () => ({
 
 const { POST } = await import("./route");
 
-const NOTICE = "The voice could not be made, so this video has captions only.";
+const NOTICE = "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words.";
 
 const script: VideoScript = {
   version: 5,

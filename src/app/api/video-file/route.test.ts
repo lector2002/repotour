@@ -12,6 +12,7 @@ vi.mock("@/server/analyze/store", () => ({
 vi.mock("@/server/video/paths", () => ({
   videoOutputPath: (_owner: string, _repo: string, _sha: string, depth: string, voice: boolean) =>
     join(state.dir, `${depth}-${voice ? "voice" : "novoice"}-v5.mp4`),
+  subtitlePath: (videoPath: string) => videoPath.replace(/\.mp4$/, ".vtt"),
 }));
 
 const { GET } = await import("./route");
@@ -23,6 +24,7 @@ function request(query: string): Request {
 beforeAll(async () => {
   state.dir = await mkdtemp(join(tmpdir(), "repotour-video-file-"));
   await writeFile(join(state.dir, "beginner-voice-v5.mp4"), Buffer.from("mp4-bytes"));
+  await writeFile(join(state.dir, "beginner-voice-v5.vtt"), "WEBVTT\n\n");
 });
 
 afterAll(async () => {
@@ -64,6 +66,15 @@ describe("GET /api/video-file", () => {
     expect(response.headers.get("Content-Disposition")).toBeNull();
     const text = await response.text();
     expect(text).toBe("mp4-bytes");
+  });
+
+  it("serves the subtitle file beside the video when kind=vtt", async () => {
+    state.sha = "abc123";
+    const response = await GET(request("owner=acme&repo=widgets&depth=beginner&voice=1&kind=vtt&download=1"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("text/vtt; charset=utf-8");
+    expect(response.headers.get("Content-Disposition")).toBeNull();
+    expect(await response.text()).toBe("WEBVTT\n\n");
   });
 
   it("adds an attachment disposition when download=1", async () => {

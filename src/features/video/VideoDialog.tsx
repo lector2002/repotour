@@ -27,7 +27,7 @@ type JobReply = {
 
 const DEPTH_WORD: Record<Depth, string> = { beginner: "Beginner", developer: "Developer", expert: "Expert" };
 const POLL_MS = 500;
-const VOICE_NOTICE = "The voice could not be made, so this video has captions only.";
+const VOICE_NOTICE = "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words.";
 const SCRIPT_NOTICE = "The model was busy, so this video uses a simpler script.";
 
 declare global {
@@ -42,7 +42,7 @@ function publish(state: RepoVideoState): void {
 
 function noticeText(notice: string | null): string | null {
   if (!notice) return null;
-  return /voice|captions/i.test(notice) ? VOICE_NOTICE : SCRIPT_NOTICE;
+  return /voice|subtitles/i.test(notice) ? VOICE_NOTICE : SCRIPT_NOTICE;
 }
 
 function CloseIcon() {
@@ -237,6 +237,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
   const filename = `repotour-${owner}-${repo}-${videoDepth}.mp4`;
   const videoUrl = videoFileUrl({ owner, repo, depth: videoDepth, voice });
   const downloadUrl = videoFileUrl({ owner, repo, depth: videoDepth, voice, download: true });
+  const subtitleUrl = videoFileUrl({ owner, repo, depth: videoDepth, voice, subtitles: true });
   const text = progressText(renderPhase, done, total);
   const shownNotice = noticeText(notice);
 
@@ -344,7 +345,9 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
                   controls
                   playsInline
                   className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border"
-                />
+                >
+                  <track kind="subtitles" src={subtitleUrl} srcLang="en" label="English" />
+                </video>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-mono text-sm tabular-nums text-muted">
                     MP4 · {total > 0 ? Math.round((total * 1000) / 30 / 1000) : 0} s

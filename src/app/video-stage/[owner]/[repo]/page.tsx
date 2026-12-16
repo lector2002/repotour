@@ -1,4 +1,4 @@
-import { StageView } from "@/features/videoflat/StageView";
+import { StageView } from "@/features/videoworld/StageView";
 
 export default async function VideoStagePage({
   params,

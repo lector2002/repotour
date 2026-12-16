@@ -33,6 +33,7 @@ export function videoFileUrl(input: {
   depth: string;
   voice: boolean;
   download?: boolean;
+  subtitles?: boolean;
 }): string {
   const params = new URLSearchParams({
     owner: input.owner,
@@ -41,5 +42,6 @@ export function videoFileUrl(input: {
     voice: input.voice ? "1" : "0",
   });
   if (input.download) params.set("download", "1");
+  if (input.subtitles) params.set("kind", "vtt");
   return `/api/video-file?${params.toString()}`;
 }

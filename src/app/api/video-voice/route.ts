@@ -12,7 +12,7 @@ const requestSchema = z.object({
   depth: z.enum(["beginner", "developer", "expert"]),
 });
 
-const NOTICE = "The voice could not be made, so this video has captions only.";
+const NOTICE = "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words.";
 
 export async function POST(request: Request): Promise<Response> {
   try {

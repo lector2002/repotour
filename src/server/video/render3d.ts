@@ -1,15 +1,16 @@
-import { access, mkdir, rm } from "node:fs/promises";
+import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import type { VideoScript } from "@/contracts";
 import type { Depth } from "@/features/player/types";
 import { latestTourSha } from "@/server/analyze/store";
 import { captureAndEncode, openStageWithRetry } from "./capture";
 import type { NarrationLine } from "./narration";
-import { videoDir, videoOutputPath } from "./paths";
+import { subtitlePath, videoDir, videoOutputPath } from "./paths";
 import { ensureVideoScript } from "./scriptReuse";
 import { VIDEO_SCRIPT_VERSION } from "./script";
-import { generateVoice } from "./voice";
+import { toVtt } from "./subtitles";
+import { generateVoice, narrationLines } from "./voice";
 
-const VOICE_NOTICE = "The voice could not be made, so this video has captions only.";
+const VOICE_NOTICE = "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words.";
 
 export type RenderProgress =
   | { phase: "script" }
@@ -102,10 +103,14 @@ export async function renderVideo(input: RenderInput): Promise<RenderResult> {
       onFrames: (done, total) => progress({ phase: "frames", done, total }),
       onEncode: () => progress({ phase: "encode" }),
     });
+    await writeFile(subtitlePath(output), toVtt(narrationLines(script, depth, { owner, repo }), context.stage.slots), "utf8");
     progress({ phase: "done" });
     return { path: output, notice, durationMs: context.stage.totalMs };
   } catch (error) {
-    if (started) await rm(output, { force: true }).catch(() => undefined);
+    if (started) {
+      await rm(output, { force: true }).catch(() => undefined);
+      await rm(subtitlePath(output), { force: true }).catch(() => undefined);
+    }
     throw error;
   } finally {
     await context.browser.close().catch(() => undefined);

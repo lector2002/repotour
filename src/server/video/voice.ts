@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Depth } from "@/features/player/types";
 import type { VideoScript } from "@/contracts";
 import { cacheDir } from "@/server/ingest";
-import { buildPlan, planLines } from "@/features/videoflat/plan";
+import { buildPlan, planLines } from "@/features/videoworld/plan";
 
 export const VOICE_MODEL = "kokoro-82m";
 const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";

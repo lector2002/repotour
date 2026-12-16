@@ -47,10 +47,10 @@ describe("job map", () => {
     gates.get("beginner")!.resolve({ notice: null });
     await flush();
     expect(order).toEqual(["beginner", "expert"]);
-    gates.get("expert")!.resolve({ notice: "The voice could not be made, so this video has captions only." });
+    gates.get("expert")!.resolve({ notice: "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words." });
     await flush();
     expect(jobs.get(first.jobId)?.phase).toBe("done");
-    expect(jobs.get(second.jobId)?.notice).toContain("captions only");
+    expect(jobs.get(second.jobId)?.notice).toContain("subtitles");
     expect(jobs.get(second.jobId)?.url).toBe("/api/video-file?owner=acme&repo=widgets&depth=expert&voice=1");
   });
 

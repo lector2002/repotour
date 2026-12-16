@@ -2,7 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { latestTourSha } from "@/server/analyze/store";
 import { parseSource } from "@/server/analyze/source";
 import { VIDEO_SCRIPT_VERSION } from "@/server/video/script";
-import { videoOutputPath } from "@/server/video/paths";
+import { subtitlePath, videoOutputPath } from "@/server/video/paths";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +27,9 @@ export async function GET(request: Request): Promise<Response> {
   const sha = await latestTourSha(owner, repo);
   if (!sha) return Response.json({ message: "No video yet for this repository." }, { status: 404 });
 
-  const path = videoOutputPath(owner, repo, sha, depth, voice, VIDEO_SCRIPT_VERSION);
+  const video = videoOutputPath(owner, repo, sha, depth, voice, VIDEO_SCRIPT_VERSION);
+  const subtitles = url.searchParams.get("kind") === "vtt";
+  const path = subtitles ? subtitlePath(video) : video;
   let size = 0;
   try {
     const info = await stat(path);
@@ -38,11 +40,11 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const headers = new Headers({
-    "Content-Type": "video/mp4",
+    "Content-Type": subtitles ? "text/vtt; charset=utf-8" : "video/mp4",
     "Content-Length": String(size),
     "Cache-Control": "no-store",
   });
-  if (url.searchParams.get("download") === "1") {
+  if (!subtitles && url.searchParams.get("download") === "1") {
     headers.set("Content-Disposition", `attachment; filename="repotour-${owner}-${repo}-${depth}.mp4"`);
   }
   // Readable.toWeb throws "Controller is already closed" when the player cancels mid-stream.

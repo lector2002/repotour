@@ -36,5 +36,5 @@ await mkdir(OUT, { recursive: true });
 const file = join(OUT, `${owner}__${repo}.${mime.includes("mp4") ? "mp4" : "webm"}`);
 await writeFile(file, Buffer.from(b64, "base64"));
 const probe = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "compact", file]).toString().trim();
-console.log(JSON.stringify({ file, mime, prepS: prepMs / 1000, totalS: totalMs / 1000, errors, voiceNotice: /captions only|simpler script/i.test(notice) }));
+console.log(JSON.stringify({ file, mime, prepS: prepMs / 1000, totalS: totalMs / 1000, errors, voiceNotice: /is silent|simpler script/i.test(notice) }));
 console.log(probe);

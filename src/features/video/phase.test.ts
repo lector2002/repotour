@@ -42,4 +42,10 @@ describe("videoFileUrl", () => {
       "/api/video-file?owner=acme&repo=widgets&depth=expert&voice=0&download=1",
     );
   });
+
+  it("points at the subtitle file when asked", () => {
+    expect(videoFileUrl({ owner: "acme", repo: "widgets", depth: "beginner", voice: true, subtitles: true })).toBe(
+      "/api/video-file?owner=acme&repo=widgets&depth=beginner&voice=1&kind=vtt",
+    );
+  });
 });
