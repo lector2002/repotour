@@ -1,57 +1,10 @@
 import { COLORS } from "./canvasDraw";
-import type { ActorIcon, VideoIcon } from "@/contracts";
+import type { VideoIcon } from "@/contracts";
 
 export const ICON_STROKE = 6;
 export const ICON_SIZE = 120;
 
 type IconPath = (ctx: CanvasRenderingContext2D) => void;
-
-const ACTOR_ICONS: Record<ActorIcon, IconPath> = {
-  person: (ctx) => {
-    ctx.moveTo(16, 0);
-    ctx.arc(0, -14, 13, 0, Math.PI * 2);
-    ctx.moveTo(-24, 30);
-    ctx.bezierCurveTo(-24, 8, -13, 2, 0, 2);
-    ctx.bezierCurveTo(13, 2, 24, 8, 24, 30);
-  },
-  phone: (ctx) => {
-    ctx.moveTo(-16, -30);
-    ctx.lineTo(16, -30);
-    ctx.arcTo(18, -30, 18, -28, 4);
-    ctx.lineTo(18, 28);
-    ctx.arcTo(18, 30, 16, 30, 4);
-    ctx.lineTo(-16, 30);
-    ctx.arcTo(-18, 30, -18, 28, 4);
-    ctx.lineTo(-18, -28);
-    ctx.arcTo(-18, -30, -16, -30, 4);
-    ctx.moveTo(-4, 22);
-    ctx.lineTo(4, 22);
-  },
-  laptop: (ctx) => {
-    ctx.moveTo(-20, -18);
-    ctx.lineTo(20, -18);
-    ctx.lineTo(20, 12);
-    ctx.lineTo(-20, 12);
-    ctx.closePath();
-    ctx.moveTo(-28, 20);
-    ctx.lineTo(28, 20);
-    ctx.lineTo(24, 12);
-    ctx.moveTo(-24, 12);
-    ctx.lineTo(-28, 20);
-  },
-  terminal: (ctx) => {
-    ctx.moveTo(-24, -20);
-    ctx.lineTo(24, -20);
-    ctx.lineTo(24, 20);
-    ctx.lineTo(-24, 20);
-    ctx.closePath();
-    ctx.moveTo(-14, -4);
-    ctx.lineTo(-7, 2);
-    ctx.lineTo(-14, 8);
-    ctx.moveTo(0, 8);
-    ctx.lineTo(10, 8);
-  },
-};
 
 const ICONS: Record<VideoIcon, IconPath> = {
   door: (ctx) => {
@@ -266,30 +219,6 @@ export function drawIcon(
   ctx.scale(size / 72, size / 72);
   ctx.beginPath();
   ICONS[icon](ctx);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = (stroke * 72) / size;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.stroke();
-  ctx.restore();
-}
-
-export function drawActorIcon(
-  ctx: CanvasRenderingContext2D,
-  icon: ActorIcon,
-  x: number,
-  y: number,
-  alpha: number,
-  color = COLORS.accent,
-  size = ICON_SIZE,
-  stroke = ICON_STROKE,
-): void {
-  ctx.save();
-  ctx.globalAlpha = Math.min(Math.max(alpha, 0), 1);
-  ctx.translate(x, y);
-  ctx.scale(size / 72, size / 72);
-  ctx.beginPath();
-  ACTOR_ICONS[icon](ctx);
   ctx.strokeStyle = color;
   ctx.lineWidth = (stroke * 72) / size;
   ctx.lineCap = "round";

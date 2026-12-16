@@ -5,14 +5,13 @@ import { chromium } from "playwright";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:4000";
 const [mode = "sheet", owner = "expressjs", repo = "express", arg = ""] = process.argv.slice(2);
-const OUT = join("output", "video", "stage", `${owner}__${repo}`);
-const GPU = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
+const OUT = join("output", "video", "flat", `${owner}__${repo}`);
 
-const browser = await chromium.launch({ args: GPU });
+const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
-await page.goto(`${BASE}/video-stage/${owner}/${repo}?depth=beginner`, { waitUntil: "domcontentloaded" });
+await page.goto(`${BASE}/video-stage/${owner}/${repo}?depth=beginner&voice=1`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.__stage?.ready === true, null, { timeout: 240_000 });
 const stage = await page.evaluate(() => ({ totalMs: window.__stage.totalMs, scenes: window.__stage.scenes }));
 await mkdir(OUT, { recursive: true });
@@ -21,15 +20,14 @@ const grab = async (t) => Buffer.from((await page.evaluate((ms) => window.__stag
 if (mode === "sheet") {
   const files = [];
   for (const scene of stage.scenes) {
-    for (const pick of scene.durationMs > 9000 ? [0.2, 0.55, 0.9] : [0.35, 0.85]) {
-      const t = Math.round(scene.startMs + scene.durationMs * pick);
-      const file = join(OUT, `${String(files.length).padStart(2, "0")}-${scene.kind}-${t}.jpg`);
-      await writeFile(file, await grab(t));
-      files.push(file);
-    }
+    const pick = scene.kind === "overview" ? 0.45 : scene.kind === "title" ? 0.5 : 0.7;
+    const t = Math.round(scene.startMs + scene.durationMs * pick);
+    const file = join(OUT, `${String(files.length).padStart(2, "0")}-${scene.kind}-${t}.jpg`);
+    await writeFile(file, await grab(t));
+    files.push(file);
   }
-  for (const [name, width] of [["sheet-desktop.jpg", 640], ["sheet-phone.jpg", 390]]) {
-    const cols = 3;
+  for (const [name, width] of [["sheet.jpg", 960]]) {
+    const cols = 2;
     const inputs = files.flatMap((file) => ["-i", file]);
     const scaled = files.map((_, i) => `[${i}:v]scale=${width}:-1[v${i}]`).join(";");
     const layout = files.map((_, i) => {

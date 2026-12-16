@@ -1,14 +1,14 @@
 {
   "repo": "expressjs/express",
-  "baseUrl": "http://localhost:4000",
-  "startedAt": "2026-12-16T09:40:34.524Z",
+  "baseUrl": "http://localhost:4010",
+  "startedAt": "2026-12-16T12:58:42.848Z",
   "steps": [
     {
       "step": 1,
       "name": "landing-url-typed",
       "file": "01-landing-url-typed.png",
       "pass": true,
-      "ms": 809,
+      "ms": 947,
       "detail": "typed expressjs/express"
     },
     {
@@ -16,15 +16,15 @@
       "name": "analysis-nexus-streaming",
       "file": "02-analysis-nexus-streaming.png",
       "pass": true,
-      "ms": 5483,
-      "detail": "155 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3-flash"
+      "ms": 5988,
+      "detail": "158 events visible, models: deepseek-v4p1-flash-1017-ultrafast, glm-5p3-flash"
     },
     {
       "step": 3,
       "name": "analysis-finished",
       "file": "03-analysis-finished.png",
       "pass": true,
-      "ms": 3465,
+      "ms": 2930,
       "detail": "player ready via button with 14 modules"
     },
     {
@@ -32,7 +32,7 @@
       "name": "player-step-1",
       "file": "04-player-step-1.png",
       "pass": true,
-      "ms": 995,
+      "ms": 984,
       "detail": "Step 1 / 13"
     },
     {
@@ -40,7 +40,7 @@
       "name": "player-next-twice",
       "file": "05-player-next-twice.png",
       "pass": true,
-      "ms": 2025,
+      "ms": 2157,
       "detail": "Step 3 / 13"
     },
     {
@@ -48,7 +48,7 @@
       "name": "depth-beginner",
       "file": "06-depth-beginner.png",
       "pass": true,
-      "ms": 1037,
+      "ms": 1020,
       "detail": "Beginner narration selected"
     },
     {
@@ -56,7 +56,7 @@
       "name": "depth-expert",
       "file": "07-depth-expert.png",
       "pass": true,
-      "ms": 1068,
+      "ms": 1015,
       "detail": "Expert narration selected"
     },
     {
@@ -64,7 +64,7 @@
       "name": "module-popover",
       "file": "08-module-popover.png",
       "pass": true,
-      "ms": 708,
+      "ms": 658,
       "detail": "Entry Point2 filesCreates the Express application factory and exposes the core p"
     },
     {
@@ -72,15 +72,15 @@
       "name": "ask-with-refs",
       "file": "09-ask-with-refs.png",
       "pass": true,
-      "ms": 8514,
-      "detail": "2 refs, answer 698 chars"
+      "ms": 6946,
+      "detail": "2 refs, answer 805 chars"
     },
     {
       "step": 10,
       "name": "nexus-drawer",
       "file": "10-nexus-drawer.png",
       "pass": true,
-      "ms": 1123,
+      "ms": 1283,
       "detail": "deepseek-v4p1-flash-1017-ultrafast: 173, glm-5p3-flash: 3, deepseek-v4.1-flash: 1"
     },
     {
@@ -88,7 +88,7 @@
       "name": "video-rendering",
       "file": "11-video-rendering.png",
       "pass": true,
-      "ms": 1759,
+      "ms": 722,
       "detail": "cached video, done without a recording phase"
     },
     {
@@ -96,15 +96,15 @@
       "name": "video-done",
       "file": "12-video-done.png",
       "pass": true,
-      "ms": 2305,
-      "detail": "video/mp4 14.9 MB 88 s"
+      "ms": 1559,
+      "detail": "video/mp4 2.2 MB 60 s"
     },
     {
       "step": 13,
       "name": "phone-player",
       "file": "13-phone-player.png",
       "pass": true,
-      "ms": 2151,
+      "ms": 2319,
       "detail": "390x844, Step 1 / 13"
     }
   ],
@@ -125,10 +125,10 @@
   "video": {
     "file": "tour.mp4",
     "mime": "video/mp4",
-    "size": 14938114,
-    "durationMs": 87500
+    "size": 2178006,
+    "durationMs": 60225
   },
-  "finishedAt": "2026-12-16T09:41:06.042Z",
-  "elapsedMs": 31518,
+  "finishedAt": "2026-12-16T12:59:11.449Z",
+  "elapsedMs": 28601,
   "pageErrors": []
 }

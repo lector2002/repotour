@@ -14,7 +14,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - Landing > repo input - `src/app/page.tsx`
 - Analysis > live Nexus panel - `src/features/nexus/`, `src/app/api/analyze/route.ts`
 - Tour > player (map, code, narration, depth, ask) - `src/app/tour/[owner]/[repo]/page.tsx`, `src/features/player/`
-- Tour > video export - `src/features/video3d/` (Three.js stage, camera, props, overlay), `src/app/video-stage/[owner]/[repo]/` (stage page), `src/server/video/` (Nexus video script, Kokoro voice, render job: capture, ffmpeg), `src/app/api/video-render/`, `src/app/api/video-file/`
+- Tour > video export - `src/features/videoflat/` (plan, timeline, motion, flat 2D canvas stage), `src/app/video-stage/[owner]/[repo]/` (stage page), `src/server/video/` (Nexus video script, Kokoro voice, render job: capture, ffmpeg), `src/app/api/video-render/`, `src/app/api/video-file/`
 
 ## Key Files
 - `src/contracts/` - zod schemas: TourSpec, NexusEvent, etc.
@@ -38,6 +38,8 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - 2026-12-16: Owner: cap fallback. Nexus `auto` stays the first route; on a Nexus 429/usage cap the call and the rest of the cap window go to `FALLBACK_*` (OpenDesign, `deepseek-v4.1-flash`). Events carry `provider`; the UI labels such calls "DeepSeek via OpenDesign (Nexus at its cap)" (`src/features/nexus/provider.ts`), never Nexus.
 - 2026-12-16: The video is a low-poly 3D world (Three.js) rendered on the server: headless Chromium opens `/video-stage/...`, calls the deterministic `window.__stage.frame(t)` per frame on the GPU (`--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist`, about 28 ms per 1080p frame), ffmpeg encodes H.264 + AAC; cached MP4 per depth/voice/script version. About 70 s per render with cached script and voice. In dev the stage must load from localhost: run dev with `RENDER_ORIGIN=http://localhost:<port>` (Next blocks 127.0.0.1 as cross-origin in dev). Sheets with `scripts/stage-frames.mjs`, full renders with `scripts/video-record.mjs`. The 2D preview hooks and `video-frames`/`video-clip` scripts are gone.
 
+- 2026-12-16: Owner: the video must be simple. Flat 2D canvas stage (no Three.js, no GPU flags needed): title, overview (envelope travels the row once), one scene per tile (lit, 1.1x, others dimmed), recap, end card; 60 to 90 s; one shared plan (`src/features/videoflat/plan.ts`) gives captions and voice lines; every box stays in the 8% safe area (unit test). Sheets: `node scripts/stage-frames.mjs sheet <owner> <repo>` (one frame per scene, 960 px cells). Replaces the 3D decision above.
+
 ## Visual direction: "Annotated source" (round 3, 2026-12-15)
 One direction for every screen (landing, analysis, status, 404, player, drawer, dialogs, video canvas). A dark editor that reads like annotated source: graphite surfaces, warm-white text, one accent for one job (the current step and the one primary action), code as the hero. No glows, no neon, no glass.
 - Signature: the line-number gutter. Mono gutter numerals mark position on every screen: landing "01 Paste a repo / 02 Nexus reads it / 03 Take the tour", analysis stages "01 Read files / 02 Map modules / 03 Write the tour", the player step number ("06") beside the step title.
@@ -59,6 +61,7 @@ One direction for every screen (landing, analysis, status, 404, player, drawer, 
 - Done 2026-12-16 video round: explainer video rebuilt (Droid V1 to V6, `output/video/`), independent non-developer review twice.
 - Done 2026-12-16 3D video: Droid V7 to V9b, then Claude-written fixes after the Nexus monthly cap (see `output/droid-log.md`); all 8 cached repos render 80 to 88 s at 1080p with voice.
 - Done 2026-12-16 fallback: Claude-written OpenDesign fallback (see `output/droid-log.md`); live chalk/chalk analysis (37 fallback calls, 85 s), Ask on Express, chalk video; checks green. Proof in `output/fallback/`.
+- Done 2026-12-16 simple video: owner said the 3D video was too complicated; replaced by a flat 2D row of icon tiles with one moving envelope, one sentence per scene (Claude-written, see `output/droid-log.md`). Sheets in `output/video/flat/`.
 - Pending: more repos. ripgrep (Rust) has a fresh tour since round 3.
 - Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC) and a monthly cap (reached 2026-12-16, resets 2026-12-23 00:00 UTC).
 - Demo (it was found down at the start of round 3, cause unknown): `npm run build`, then `npm start` as a detached process on 4000 + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off` and stop the node process on port 4000.

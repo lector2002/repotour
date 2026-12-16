@@ -61,30 +61,23 @@ afterAll(async () => {
 });
 
 describe("narrationLines", () => {
-  it("returns title, story, parts in flow order, flow stops, steps, then summary", () => {
-    const lines = narrationLines(script(), "beginner");
-    expect(lines.map((line) => line.key)).toEqual([
-      "title",
-      "story",
-      "part-0",
-      "part-1",
-      "flow-0",
-      "flow-1",
-      "step-0",
-      "step-1",
-      "summary",
-    ]);
+  it("returns one line per scene: title, overview, each tile in flow order, recap, end card", () => {
+    const value = script();
+    const lines = narrationLines(value, "beginner", { owner: "expressjs", repo: "express" });
+    const tileKeys = value.parts.map((_, index) => `part-${index}`);
+    expect(lines.map((line) => line.key)).toEqual(["title", "story", ...tileKeys, "recap", "summary"]);
     expect(lines[0]?.text).toBe("A toolkit developers use to build a website's server.");
-    expect(lines[1]?.text).toBe("Developers use Express to answer visitors.");
-    expect(lines[2]?.text).toBe("Router caption.");
-    expect(lines[3]?.text).toBe("Core caption.");
-    expect(lines[8]?.text).toBe("Start reading here: router.ts first.");
+    expect(lines[1]?.text).toBe(`The envelope is ${value.flow!.subject}: watch it go from start to finish.`);
+    expect(lines[2]?.text).toBe("The request arrives.");
+    expect(lines[3]?.text).toBe("The handler replies.");
+    expect(lines.at(-2)?.text).toBe(`That is express in ${tileKeys.length} parts, each with one job.`);
+    expect(lines.at(-1)?.text).toBe("Start reading here: router.ts first.");
   });
 
   it("picks the caption for the chosen depth", () => {
     const value = script();
     value.tagline = { beginner: "Plain.", developer: "Dev.", expert: "Expert." };
-    expect(narrationLines(value, "expert")[0]?.text).toBe("Expert.");
+    expect(narrationLines(value, "expert", { owner: "o", repo: "r" })[0]?.text).toBe("Expert.");
   });
 });
 
@@ -126,19 +119,20 @@ describe("generateVoice", () => {
 
   it("caches each wav with a manifest and reuses it when the text is the same", async () => {
     const value = script({ startHere: [{ file: "src/router.ts", why: "The front door." }] });
+    const expected = narrationLines(value, "beginner", { owner: "acme", repo: "widgets" }).length;
     const first = await generateVoice("acme", "widgets", "sha-a", value, "beginner");
-    expect(first).toHaveLength(9);
-    expect(state.generate).toHaveBeenCalledTimes(9);
+    expect(first).toHaveLength(expected);
+    expect(state.generate).toHaveBeenCalledTimes(expected);
     expect(first[0]?.wav.toString("ascii", 0, 4)).toBe("RIFF");
 
     const second = await generateVoice("acme", "widgets", "sha-a", value, "beginner");
     expect(second.map((line) => line.key)).toEqual(first.map((line) => line.key));
     expect(second[0]?.durationMs).toBe(first[0]?.durationMs);
-    expect(state.generate).toHaveBeenCalledTimes(9);
+    expect(state.generate).toHaveBeenCalledTimes(expected);
 
     const changed = script({ tagline: { beginner: "A new tagline.", developer: "A new tagline.", expert: "A new tagline." } });
     await generateVoice("acme", "widgets", "sha-a", changed, "beginner");
-    expect(state.generate).toHaveBeenCalledTimes(10);
+    expect(state.generate).toHaveBeenCalledTimes(expected + 1);
   });
 
   it("retries the model load on the next call after a failure", async () => {
@@ -149,7 +143,7 @@ describe("generateVoice", () => {
     const value = script();
     await expect(fresh.generateVoice("acme", "widgets", "sha-retry", value, "beginner")).rejects.toThrow("no model");
     const lines = await fresh.generateVoice("acme", "widgets", "sha-retry", value, "beginner");
-    expect(lines).toHaveLength(9);
+    expect(lines).toHaveLength(fresh.narrationLines(value, "beginner", { owner: "acme", repo: "widgets" }).length);
     expect(failing).toHaveBeenCalledTimes(2);
   });
 });

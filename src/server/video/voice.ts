@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Depth } from "@/features/player/types";
 import type { VideoScript } from "@/contracts";
 import { cacheDir } from "@/server/ingest";
-import { orderParts, summaryNarration } from "@/features/video/layout";
+import { buildPlan, planLines } from "@/features/videoflat/plan";
 
 export const VOICE_MODEL = "kokoro-82m";
 const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
@@ -43,34 +43,8 @@ function loadModel(): Promise<KokoroModel> {
   return modelPromise;
 }
 
-const FALLBACK_CAPTION = "This part of the code helps the project work.";
-
-function pickCaption(caption: Record<Depth, string>, depth: Depth): string {
-  const value = caption[depth]?.trim();
-  if (value) return value;
-  return caption.developer?.trim() || caption.beginner?.trim() || caption.expert?.trim() || FALLBACK_CAPTION;
-}
-
-export function narrationLines(script: VideoScript, depth: Depth): NarrationLine[] {
-  const lines: NarrationLine[] = [];
-  const push = (key: string, text: string) => {
-    const trimmed = text.trim();
-    if (trimmed) lines.push({ key, text: trimmed });
-  };
-
-  const partIds = new Set(script.parts.map((part) => part.moduleId));
-  const keptStops = (script.flow?.stops ?? []).filter((stop) => partIds.has(stop.moduleId));
-  const flow =
-    script.flow && keptStops.length >= 2 ? { subject: script.flow.subject, stops: keptStops } : null;
-  const parts = orderParts(script.parts, flow);
-
-  push("title", pickCaption(script.tagline, depth));
-  push("story", pickCaption(script.story.caption, depth));
-  parts.forEach((part, index) => push(`part-${index}`, pickCaption(part.caption, depth)));
-  flow?.stops.forEach((stop, index) => push(`flow-${index}`, pickCaption(stop.caption, depth)));
-  script.steps.forEach((step, index) => push(`step-${index}`, pickCaption(step.caption, depth)));
-  push("summary", summaryNarration(script.startHere[0]?.file));
-  return lines;
+export function narrationLines(script: VideoScript, depth: Depth, meta: { owner: string; repo: string }): NarrationLine[] {
+  return planLines(buildPlan(script, depth, meta));
 }
 
 export function encodeWav(samples: Float32Array, sampleRate: number): Buffer {
@@ -124,7 +98,7 @@ export async function generateVoice(
   const dir = voiceDir(owner, repo, sha, depth);
   await mkdir(dir, { recursive: true });
   const manifest = await readManifest(dir);
-  const lines = narrationLines(script, depth);
+  const lines = narrationLines(script, depth, { owner, repo });
   const out: VoiceLine[] = [];
   const nextManifest: ManifestEntry[] = [];
 
