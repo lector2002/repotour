@@ -1,6 +1,6 @@
 # AI Context
 
-> Updated: 2026-12-16
+> Updated: 2026-12-17
 > Level: Small
 > Status: active
 
@@ -15,6 +15,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - Analysis > live Nexus panel - `src/features/nexus/`, `src/app/api/analyze/route.ts`
 - Tour > player (map, code, narration, depth, ask) - `src/app/tour/[owner]/[repo]/page.tsx`, `src/features/player/`
 - Tour > video export - `src/features/videoworld/` (plan, timeline, roles, props, world, overlay, Three.js stage), `src/app/video-stage/[owner]/[repo]/` (stage page), `src/server/video/` (Nexus video script, Kokoro voice, render job: capture, ffmpeg), `src/app/api/video-render/`, `src/app/api/video-file/`
+- Tour > simple virtual repo - `src/contracts/simpleScene.ts` (scene JSON), `src/server/simple/scene.ts` (Nexus prompt, repair, cache), `src/features/simpleworld/` (part kinds, layout, Three.js world, page UI), `src/app/simple/[owner]/[repo]/` (draws a missing scene on the first visit), `scripts/simple-scene.ts`; opened from the tour top bar ("Virtual repo")
 
 ## Key Files
 - `src/contracts/` - zod schemas: TourSpec, NexusEvent, etc.
@@ -41,6 +42,8 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - 2026-12-16: Owner: the video must be simple. Flat 2D canvas stage (no Three.js, no GPU flags needed): title, overview (envelope travels the row once), one scene per tile (lit, 1.1x, others dimmed), recap, end card; 60 to 90 s; one shared plan (`src/features/videoflat/plan.ts`) gives captions and voice lines; every box stays in the 8% safe area (unit test). Sheets: `node scripts/stage-frames.mjs sheet <owner> <repo>` (one frame per scene, 960 px cells). Replaces the 3D decision above.
 - 2026-12-16: Owner picked A, "tiny world". The video is a fixed-camera low-poly Three.js world (`src/features/videoworld/`): a house, a road and a cut-away building with one prop per tour step in one row (max 5). Each step's icon maps to one of 8 roles (`roles.ts`: start, route, read, transform, store, send, config, test), and each role has one prop with one action (`props.ts`). Story: the world builds, the letter (or a page for terminal tools) leaves the house, one beat per step where only that prop moves, then the parcel goes back along the road into the house, then an end card with the repo name and the credit. On-screen text is only 1 to 3 word labels and the end card. 45 to 90 s. Subtitles: a `.vtt` beside each MP4 (`/api/video-file?kind=vtt`), off by default in the player. MP4 suffix `-world`. A unit test keeps every object and label inside the 8% safe area for 1 to 5 steps. Sheets: `node scripts/stage-frames.mjs sheet <owner> <repo>` (2 or 3 frames per beat). Replaces the flat decision above.
 
+- 2026-12-17: Owner: "Look at os visualizer, we want something that level", "The 3D one" (OS Visualizer 3D, SharmanGhube/OS-Miniproject; notes `output/mockup/gap3d.md`). Mockup on branch `lector2002/repo-world-mockup`: a virtual repo where a request travels through stations (front row request path, back row response path), presets, play/step/back/reset/speed, req/res panel, plain-words log, code card, middleware lab with undo. Code places are found by text search in the cached files, never stored as line numbers. Waits for the owner before other repos or a merge.
+
 ## Visual direction: "Annotated source" (round 3, 2026-12-15)
 One direction for every screen (landing, analysis, status, 404, player, drawer, dialogs, video canvas). A dark editor that reads like annotated source: graphite surfaces, warm-white text, one accent for one job (the current step and the one primary action), code as the hero. No glows, no neon, no glass.
 - Signature: the line-number gutter. Mono gutter numerals mark position on every screen: landing "01 Paste a repo / 02 Nexus reads it / 03 Take the tour", analysis stages "01 Read files / 02 Map modules / 03 Write the tour", the player step number ("06") beside the step title.
@@ -63,6 +66,8 @@ One direction for every screen (landing, analysis, status, 404, player, drawer, 
 - Done 2026-12-16 3D video: Droid V7 to V9b, then Claude-written fixes after the Nexus monthly cap (see `output/droid-log.md`); all 8 cached repos render 80 to 88 s at 1080p with voice.
 - Done 2026-12-16 fallback: Claude-written OpenDesign fallback (see `output/droid-log.md`); live chalk/chalk analysis (37 fallback calls, 85 s), Ask on Express, chalk video; checks green. Proof in `output/fallback/`.
 - Done 2026-12-16 simple video: owner said the 3D video was too complicated; replaced by a flat 2D row of icon tiles with one moving envelope, one sentence per scene (Claude-written, see `output/droid-log.md`). Sheets in `output/video/flat/`.
-- Pending: more repos. ripgrep (Rust) has a fresh tour since round 3.
+- Done 2026-12-17: Express virtual repo mockup (dense 3D world and middleware lab), rejected by the owner as too dense; code only on branch `lector2002/repo-world-mockup`, not in main. Card and proof in `output/mockup/`.
+- Done 2026-12-17: owner rejected the dense mockup; simple version at `/simple/[owner]/[repo]` with 9 part kinds, opened from the tour (branch `lector2002/virtual-repo`, PR https://github.com/lector2002/repotour/pull/1, not merged; the dense `/world` mockup stays on its own branch): a model writes a small scene JSON (`simple-scene.json` in the cache, gitignored) with `scripts/simple-scene.ts owner/repo`; generated for Express, FastAPI and chalk. "Show details" opens inline with the request state and the real code lines of the step (record version 3), with no link to `/world`. Proof in `output/simple/`.
+- Pending: owner review of the simple virtual repo (PR #1), then merge so it is live before 2026-12-19 12:00 UTC. More repos. ripgrep (Rust) has a fresh tour since round 3.
 - Blocker: Droid and the app share one Nexus plan with a rolling 5-hour usage cap (hit once at 06:57 UTC) and a monthly cap (reached 2026-12-16, resets 2026-12-23 00:00 UTC).
-- Demo (it was found down at the start of round 3, cause unknown): `npm run build`, then `npm start` as a detached process on 4000 + `tailscale serve --bg --https=8460 4000`; stop with `tailscale serve --https=8460 off` and stop the node process on port 4000.
+- Demo (it was found down at the start of round 3, cause unknown): `npm run build`, then `next start -p 4460` started through WMI (`Invoke-CimMethod Win32_Process Create` with `cmd.exe /c node node_modules\next\dist\bin\next start -p 4460 > output\server-4460.log`) so it outlives the agent session, + `tailscale serve --bg --https=8460 http://127.0.0.1:4460` (since 2026-12-17: a server started by a worker session died with it, and another project's test server takes 127.0.0.1:4000); stop with `tailscale serve --https=8460 off` and stop the node process on port 4460.
