@@ -309,7 +309,7 @@ export function SimpleWorld({ record, snippets }: Props) {
               }`}
               style={{ visibility: "hidden" }}
             >
-              <span className="block leading-tight">{entry.name}</span>
+              <span className={`block leading-tight ${active ? "" : "mx-auto max-w-[5.5rem] whitespace-normal sm:max-w-none sm:whitespace-nowrap"}`}>{entry.name}</span>
               {sublabel ? (
                 <span className="block text-xs font-normal leading-tight" style={{ color: active ? look.color : undefined }}>
                   {sublabel}
