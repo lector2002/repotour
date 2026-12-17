@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { SimpleScene } from "@/contracts";
-import { arrowForStep, ballPoint, GAP, isLaneArrow, LANE_Z, layoutScene, type Arrow } from "./layout";
+import { arrowForStep, ballLabel, ballPoint, cameraFrame, GAP, isLaneArrow, LANE_Z, layoutScene, type Arrow } from "./layout";
 
-function station(id: string, index: number) {
-  return { id, name: `Part ${index}`, sentence: "Does its part of the job.", shape: "box" as const, module: "core" };
+function station(id: string, index: number, kind = "worker") {
+  return { id, name: `Part ${index}`, sentence: "Does its part of the job.", kind, module: "core" };
 }
 
 function step(stationId: string) {
@@ -24,7 +24,7 @@ function sixStationScene(): SimpleScene {
   return {
     title: "Six parts",
     ball: "a request",
-    stations: ids.map(station),
+    stations: ids.map((id, index) => station(id, index)),
     steps: [step("a"), step("b"), step("c"), step("d"), step("e"), step("f"), step("a")],
   };
 }
@@ -128,5 +128,68 @@ describe("layoutScene", () => {
     const target = layout.stations.find((entry) => entry.id === "a")!;
     expect(end.x).toBeCloseTo(target.x, 5);
     expect(end.z).toBeCloseTo(-1, 5);
+  });
+});
+
+describe("ballLabel", () => {
+  it("says your request until an answer station", () => {
+    const scene: SimpleScene = {
+      title: "Answer trip",
+      ball: "a request",
+      stations: [station("you", 0, "person"), station("door", 1, "entry"), station("page", 2, "answer")],
+      steps: [step("you"), step("door"), step("page"), step("door"), step("you")],
+    };
+    expect(ballLabel(scene, 0)).toBe("your request");
+    expect(ballLabel(scene, 1)).toBe("your request");
+    expect(ballLabel(scene, 2)).toBe("the answer");
+    expect(ballLabel(scene, 3)).toBe("the answer");
+    expect(ballLabel(scene, 4)).toBe("the answer");
+  });
+
+  it("says the answer once the ball revisits a station", () => {
+    const scene: SimpleScene = {
+      title: "Revisit trip",
+      ball: "a request",
+      stations: [station("you", 0, "person"), station("door", 1, "entry"), station("shelf", 2, "storage")],
+      steps: [step("you"), step("door"), step("shelf"), step("door"), step("you")],
+    };
+    expect(ballLabel(scene, 0)).toBe("your request");
+    expect(ballLabel(scene, 1)).toBe("your request");
+    expect(ballLabel(scene, 2)).toBe("your request");
+    expect(ballLabel(scene, 3)).toBe("the answer");
+    expect(ballLabel(scene, 4)).toBe("the answer");
+  });
+});
+
+describe("cameraFrame", () => {
+  const BASE = 9.5;
+
+  it("frames the whole row plus a margin at step 0", () => {
+    const layout = layoutScene(sixStationScene());
+    const frame = cameraFrame(layout, 0, BASE);
+    expect(frame.centerX).toBeCloseTo(0, 5);
+    expect(frame.width).toBeCloseTo(20 + 4, 5);
+  });
+
+  it("frames both ends of a lane arrow during the travel and at rest", () => {
+    const layout = layoutScene(sixStationScene());
+    for (const stepIndex of [6]) {
+      const arrow = arrowForStep(layout, stepIndex);
+      expect(isLaneArrow(arrow!)).toBe(true);
+      const frame = cameraFrame(layout, stepIndex, BASE);
+      expect(frame.centerX).toBeCloseTo((-10 + 10) / 2, 5);
+      expect(frame.width).toBeCloseTo(20 + 4, 5);
+    }
+  });
+
+  it("frames the active station otherwise, never below the base width", () => {
+    const layout = layoutScene(sixStationScene());
+    const mid = cameraFrame(layout, 2, BASE);
+    expect(mid.centerX).toBeCloseTo(layout.stations[2]!.x, 5);
+    expect(mid.width).toBe(BASE);
+    const narrow = cameraFrame(layout, 0, 40);
+    expect(narrow.width).toBe(40);
+    const narrowLane = cameraFrame(layout, 6, 40);
+    expect(narrowLane.width).toBe(40);
   });
 });

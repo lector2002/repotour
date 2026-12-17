@@ -119,6 +119,55 @@ export function isLaneArrow(arrow: Arrow): boolean {
   return arrow.points.length > 2;
 }
 
+type BallScene = Pick<SimpleScene, "stations" | "steps">;
+
+export function ballLabel(scene: BallScene, stepIndex: number): string {
+  const kindById = new Map(scene.stations.map((station) => [station.id, station.kind]));
+  const seen = new Set<string>();
+  for (let index = 0; index <= stepIndex; index += 1) {
+    const id = scene.steps[index]?.station ?? "";
+    if (kindById.get(id) === "answer") return "the answer";
+    if (index > 0 && seen.has(id)) return "the answer";
+    seen.add(id);
+  }
+  return "your request";
+}
+
+const FRAME_MARGIN = 2;
+
+export function cameraFrame(layout: SceneLayout, stepIndex: number, baseWidth: number): { centerX: number; width: number } {
+  const xs = layout.stations.map((station) => station.x);
+  const wholeRow = () => {
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    return { centerX: (minX + maxX) / 2, width: maxX - minX + FRAME_MARGIN * 2 };
+  };
+  if (stepIndex <= 0) {
+    const frame = wholeRow();
+    return { centerX: frame.centerX, width: Math.max(frame.width, baseWidth) };
+  }
+  const arrow = arrowForStep(layout, stepIndex);
+  if (arrow && isLaneArrow(arrow)) {
+    const from = layout.stations.find((station) => station.id === arrow.from);
+    const to = layout.stations.find((station) => station.id === arrow.to);
+    const minX = Math.min(from?.x ?? 0, to?.x ?? 0);
+    const maxX = Math.max(from?.x ?? 0, to?.x ?? 0);
+    const width = maxX - minX + FRAME_MARGIN * 2;
+    return { centerX: (minX + maxX) / 2, width: Math.max(width, baseWidth) };
+  }
+  const activeId = activeStationId(layout, stepIndex);
+  const active = layout.stations.find((station) => station.id === activeId);
+  return { centerX: active?.x ?? 0, width: baseWidth };
+}
+
+function activeStationId(layout: SceneLayout, stepIndex: number): string | null {
+  const arrows = layout.stepArrows;
+  const arrow = arrows[stepIndex];
+  if (arrow) return arrow.to;
+  if (stepIndex <= 0) return arrows[1]?.from ?? null;
+  return arrows[stepIndex - 1]?.to ?? null;
+}
+
 export function ballPoint(arrow: Arrow, t: number): Point3 {
   const points = arrow.points;
   const first = points[0] ?? { x: 0, y: ARROW_Y, z: 0 };

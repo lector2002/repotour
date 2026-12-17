@@ -56,6 +56,15 @@ function VideoIcon() {
   );
 }
 
+function CubeIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden>
+      <path d="M8 1.8 14 5v6L8 14.2 2 11V5l6-3.2" />
+      <path d="M2 5l6 3.2L14 5M8 8.2v6" />
+    </svg>
+  );
+}
+
 export function TopBar({ owner, repo, sha, calls, fellBack, onOpenNexus, onMakeVideo }: Props) {
   const [copied, setCopied] = useState(false);
 
@@ -101,6 +110,18 @@ export function TopBar({ owner, repo, sha, calls, fellBack, onOpenNexus, onMakeV
         <IconButton label="Copy link" onClick={copyLink}>
           {copied ? <span aria-hidden className="font-mono text-xs text-success">✓</span> : <CopyIcon />}
         </IconButton>
+
+        <Link
+          href={`/simple/${owner}/${repo}`}
+          aria-label="Open the virtual repo"
+          title="Open the virtual repo"
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted ring-1 ring-inset ring-border hover:bg-raised hover:text-text sm:h-9"
+        >
+          <CubeIcon />
+          <span aria-hidden className="hidden sm:inline">
+            Virtual repo
+          </span>
+        </Link>
 
         <button
           type="button"

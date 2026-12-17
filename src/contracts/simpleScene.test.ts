@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { isPlainSentence, simpleSceneReplySchema, simpleSceneSchema, type SimpleScene } from "./simpleScene";
+import { isPlainSentence, simpleSceneRecordSchema, simpleSceneReplySchema, simpleSceneSchema, type SimpleScene } from "./simpleScene";
 import { toJsonSchema } from "./jsonSchema";
 
-function station(id: string) {
-  return { id, name: "Front door", sentence: "Takes the request first.", shape: "box" as const, module: "core" };
+function station(id: string, name = "Front door") {
+  return { id, name, sentence: "Takes the request first.", kind: "entry", module: "core" };
 }
 
 function makeScene(): SimpleScene {
   return {
     title: "A tiny picture of Express",
     ball: "your page request",
-    stations: [station("front-door"), station("route-list"), station("answer")],
+    stations: [station("front-door"), station("route-list", "Route list"), station("answer", "Page builder")],
     steps: [
       { station: "front-door", say: "Your request knocks at the front door.", carrying: "a page request", file: "index.js" },
       { station: "route-list", say: "The route list picks where it goes.", carrying: "a matching route", file: "lib/express.js" },
@@ -92,5 +92,47 @@ describe("simpleSceneSchema", () => {
 
   it("turns the reply schema into a JSON schema", () => {
     expect(() => toJsonSchema(simpleSceneReplySchema)).not.toThrow();
+  });
+
+  it("replaces shape with kind", () => {
+    const scene = makeScene();
+    expect(simpleSceneSchema.safeParse(scene).success).toBe(true);
+    const shaped = { ...makeScene(), stations: scene.stations.map((entry) => { const { kind, ...rest } = entry; return { ...rest, shape: "box" }; }) };
+    expect(simpleSceneSchema.safeParse(shaped).success).toBe(false);
+  });
+
+  it("rejects vague station names in the reply schema", () => {
+    for (const name of ["App core", "Shared helpers", "Request details", "The utils box", "Common manager"]) {
+      const scene = makeScene();
+      scene.stations[0]!.name = name;
+      const parsed = simpleSceneReplySchema.safeParse(scene);
+      expect(parsed.success, name).toBe(false);
+      if (!parsed.success) expect(parsed.error.issues[0]!.message).toContain("clearer name");
+    }
+  });
+
+  it("accepts clear station names in the reply schema", () => {
+    for (const name of ["Front door", "Login check", "Page builder", "Route list"]) {
+      const scene = makeScene();
+      scene.stations[0]!.name = name;
+      expect(simpleSceneReplySchema.safeParse(scene).success, name).toBe(true);
+    }
+  });
+
+  it("uses record version 2 and rejects version 1", () => {
+    const base = makeScene();
+    const record = {
+      version: 2,
+      owner: "expressjs",
+      repo: "express",
+      sha: "abc",
+      scene: base,
+      model: "test-model",
+      ms: 1000,
+      attempts: 1,
+      generatedAt: 0,
+    };
+    expect(simpleSceneRecordSchema.safeParse(record).success).toBe(true);
+    expect(simpleSceneRecordSchema.safeParse({ ...record, version: 1 }).success).toBe(false);
   });
 });

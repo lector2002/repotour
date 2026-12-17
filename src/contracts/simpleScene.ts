@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-export const simpleShapeSchema = z.enum(["box", "sphere", "cylinder"]);
+export const SIMPLE_KINDS = ["person", "entry", "router", "checker", "worker", "helper", "storage", "package", "answer"] as const;
+
+export type SimpleKind = (typeof SIMPLE_KINDS)[number];
+
+const VAGUE_NAME = /\b(core|shared|helper|helpers|util|utils|utilities|misc|common|details|manager|handler)\b/i;
 
 function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
@@ -32,15 +36,19 @@ function plainSentence(max: number) {
   }, `Write one plain sentence of at most ${max} words`);
 }
 
+function stationName() {
+  return plainWords(1, 3, "Station name").refine((text) => !VAGUE_NAME.test(text), "Use a clearer name that says what the part does for the request, like \"Front door\", \"Login check\" or \"Page builder\".");
+}
+
 export const simpleStationSchema = z.object({
   id: z
     .string()
     .min(1)
     .max(30)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Station id must be kebab-case"),
-  name: plainWords(1, 3, "Station name"),
+  name: stationName(),
   sentence: plainSentence(14),
-  shape: simpleShapeSchema,
+  kind: z.string(),
   module: z.string(),
 });
 
@@ -88,7 +96,7 @@ export const simpleSceneSchema = z
   });
 
 export const simpleSceneRecordSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   owner: z.string(),
   repo: z.string(),
   sha: z.string(),
@@ -100,7 +108,6 @@ export const simpleSceneRecordSchema = z.object({
   generatedAt: z.number(),
 });
 
-export type SimpleShape = z.infer<typeof simpleShapeSchema>;
 export type SimpleStation = z.infer<typeof simpleStationSchema>;
 export type SimpleStep = z.infer<typeof simpleStepSchema>;
 export type SimpleSceneReply = z.infer<typeof simpleSceneReplySchema>;

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SimpleSceneRecord } from "@/contracts";
 import { useReducedMotion } from "@/features/player/useReducedMotion";
+import { ballLabel } from "./layout";
+import { kindIconPath, kindLook } from "./kinds";
 import { createSimpleWorld, type SimpleWorldHandle } from "./world";
 
 type Snippet = { file: string; start: number; lines: string[]; from: string };
@@ -46,6 +48,16 @@ function ControlButton({
   );
 }
 
+function KindIcon({ paths, className }: { paths: string[]; className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
 export function SimpleWorld({ record, snippets, labLink }: Props) {
   const { scene } = record;
   const steps = scene.steps;
@@ -59,6 +71,8 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<SimpleWorldHandle | null>(null);
   const labelRefs = useRef(new Map<string, HTMLSpanElement>());
+  const badgeRefs = useRef(new Map<string, HTMLSpanElement>());
+  const ballPillRef = useRef<HTMLSpanElement>(null);
   const liveRef = useRef({ index: 0, t: 1, playing: false, elapsed: 0 });
   liveRef.current.index = index;
   liveRef.current.t = t;
@@ -74,6 +88,18 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
       if (!el) continue;
       el.style.transform = `translate(${label.x}px, ${label.y}px) translate(-50%, 0)`;
       el.style.visibility = "visible";
+    }
+    for (const badge of world.badges()) {
+      const el = badgeRefs.current.get(badge.id);
+      if (!el) continue;
+      el.style.transform = `translate(${badge.x}px, ${badge.y}px) translate(-50%, -50%)`;
+      el.style.visibility = "visible";
+    }
+    const pill = ballPillRef.current;
+    if (pill) {
+      const pos = world.ballPos();
+      pill.style.transform = `translate(${pos.x}px, ${pos.y}px) translate(-50%, -50%)`;
+      pill.style.visibility = "visible";
     }
   }, []);
 
@@ -212,13 +238,52 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
   const station = scene.stations.find((entry) => entry.id === step.station);
   const snippet = snippets[String(index)];
   const seconds = (record.ms / 1000).toFixed(1);
+  const pillText = ballLabel(scene, index);
+  const legendKinds: string[] = [];
+  for (const entry of scene.stations) {
+    if (!legendKinds.includes(entry.kind)) legendKinds.push(entry.kind);
+  }
 
   return (
     <main className="mx-auto w-full max-w-[960px] px-4 py-6 sm:px-6">
-      <h1 className="font-display text-[24px] leading-tight text-text">{scene.title}</h1>
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 className="font-display text-[24px] leading-tight text-text">{scene.title}</h1>
+        <Link href={`/tour/${record.owner}/${record.repo}`} className="shrink-0 text-sm text-muted hover:text-text">
+          Back to the tour
+        </Link>
+      </div>
+
+      <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+        {legendKinds.map((kind) => {
+          const look = kindLook(kind);
+          return (
+            <li key={kind} className="flex items-center gap-1.5">
+              <KindIcon paths={kindIconPath(look.figure)} className="h-3.5 w-3.5" />
+              {look.word}
+            </li>
+          );
+        })}
+      </ul>
 
       <div ref={boxRef} className="relative mt-4 aspect-square w-full overflow-hidden rounded-xl bg-[#f3efe7] sm:aspect-auto sm:h-[min(480px,calc(100svh-320px))] sm:min-h-[300px]">
         <canvas ref={canvasRef} className="block h-full w-full" role="img" aria-label={`${scene.title}: ${scene.ball} moves between ${scene.stations.length} parts`} />
+        {scene.stations.map((entry) => {
+          const look = kindLook(entry.kind);
+          const active = entry.id === step.station;
+          return (
+            <span
+              key={`${entry.id}-badge`}
+              ref={(el) => {
+                if (el) badgeRefs.current.set(entry.id, el);
+                else badgeRefs.current.delete(entry.id);
+              }}
+              className="pointer-events-none absolute left-0 top-0 flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
+              style={{ visibility: "hidden", color: active ? look.color : "#8b8578" }}
+            >
+              <KindIcon paths={kindIconPath(look.figure)} className="h-4 w-4" />
+            </span>
+          );
+        })}
         {scene.stations.map((entry) => {
           const active = entry.id === step.station;
           return (
@@ -237,6 +302,13 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
             </span>
           );
         })}
+        <span
+          ref={ballPillRef}
+          className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-xs text-[#c05a28] shadow-[0_2px_6px_rgba(0,0,0,0.15)]"
+          style={{ visibility: "hidden" }}
+        >
+          {pillText}
+        </span>
       </div>
 
       <div className="mt-5 text-center">

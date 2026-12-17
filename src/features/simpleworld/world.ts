@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import type { SimpleScene, SimpleShape } from "@/contracts";
-import { arrowForStep, ballPoint, isLaneArrow, layoutScene, type Arrow } from "./layout";
+import type { SimpleScene } from "@/contracts";
+import { arrowForStep, ballPoint, cameraFrame, isLaneArrow, layoutScene, type Arrow } from "./layout";
+import { kindLook } from "./kinds";
 
 const FLOOR_COLOR = "#f3efe7";
 const GRID_COLOR = "#e7e1d6";
-const STATION_COLORS = ["#8fb8de", "#9fcca0", "#e8c88f", "#e3a9a2", "#b9add9", "#8fcfc4"];
-const IDLE_COLOR = "#d4d0c8";
+const IDLE_MIX = "#e4e0d8";
 const ARROW_CURRENT = "#4b5563";
 const ARROW_IDLE = "#dcd7ce";
 const BALL_COLOR = "#f08a4b";
@@ -15,6 +15,7 @@ const CAMERA_DISTANCE = 40;
 const CAMERA_TARGET_Y = 0.5;
 const LANDSCAPE_WIDTH = 15.5;
 const PORTRAIT_WIDTH = 9.5;
+const EASE_SECONDS = 0.12;
 
 export type WorldLabel = { id: string; x: number; y: number };
 
@@ -22,25 +23,117 @@ export type SimpleWorldHandle = {
   show: (stepIndex: number, t: number) => void;
   resize: (width?: number, height?: number) => void;
   labels: () => WorldLabel[];
+  badges: () => WorldLabel[];
+  ballPos: () => { x: number; y: number };
   dispose: () => void;
 };
 
 type StationView = {
   id: string;
   x: number;
-  color: string;
   top: number;
   group: THREE.Group;
-  material: THREE.MeshStandardMaterial;
+  main: THREE.MeshStandardMaterial;
+  accent: THREE.MeshStandardMaterial | null;
   ring: THREE.Mesh;
 };
 
 type ArrowView = { arrow: Arrow; group: THREE.Group; material: THREE.MeshStandardMaterial };
 
-function stationGeometry(shape: SimpleShape): { geometry: THREE.BufferGeometry; y: number; top: number } {
-  if (shape === "sphere") return { geometry: new THREE.SphereGeometry(0.8, 32, 24), y: 0.8, top: 1.6 };
-  if (shape === "cylinder") return { geometry: new THREE.CylinderGeometry(0.8, 0.8, 1.4, 40), y: 0.7, top: 1.4 };
-  return { geometry: new THREE.BoxGeometry(1.6, 1.2, 1.6), y: 0.6, top: 1.2 };
+function mat(color: THREE.ColorRepresentation, roughness = 0.85): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
+}
+
+function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
+  const out = new THREE.Mesh(geometry, material);
+  out.position.set(x, y, z);
+  return out;
+}
+
+function paleColor(color: string): THREE.Color {
+  return new THREE.Color(color).lerp(new THREE.Color(IDLE_MIX), 0.65);
+}
+
+function buildFigure(kind: string, color: string): { group: THREE.Group; top: number; main: THREE.MeshStandardMaterial; accent: THREE.MeshStandardMaterial } {
+  const main = mat(color);
+  const accent = mat(new THREE.Color(color).multiplyScalar(0.55));
+  const group = new THREE.Group();
+  switch (kindLook(kind).figure) {
+    case "person": {
+      group.add(mesh(new THREE.SphereGeometry(0.8, 32, 24), main, 0, 0.8, 0));
+      return { group, top: 1.6, main, accent };
+    }
+    case "entry": {
+      group.add(mesh(new THREE.BoxGeometry(1.2, 2.0, 0.35), main, 0, 1.0, 0));
+      group.add(mesh(new THREE.SphereGeometry(0.06, 16, 12), accent, 0.35, 1.0, 0.2));
+      return { group, top: 2.0, main, accent };
+    }
+    case "router": {
+      group.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 16), main, 0, 1.1, 0));
+      const boardGeometry = new THREE.BoxGeometry(1.1, 0.32, 0.08);
+      const upper = mesh(boardGeometry, main, 0, 1.7, 0);
+      upper.rotation.y = -0.5;
+      const lower = mesh(boardGeometry, main, 0, 1.15, 0);
+      lower.rotation.y = 0.5;
+      group.add(upper, lower);
+      return { group, top: 2.2, main, accent };
+    }
+    case "checker": {
+      const postGeometry = new THREE.BoxGeometry(0.25, 1.4, 0.25);
+      group.add(mesh(postGeometry, main, -0.7, 0.7, 0));
+      group.add(mesh(postGeometry, main, 0.7, 0.7, 0));
+      group.add(mesh(new THREE.BoxGeometry(1.8, 0.2, 0.2), main, 0, 1.5, 0));
+      return { group, top: 1.6, main, accent };
+    }
+    case "worker": {
+      group.add(mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), accent, 0, 0.125, 0));
+      const disc = mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.35, 40), main, 0, 1.0, 0);
+      disc.rotation.x = Math.PI / 2;
+      group.add(disc);
+      const toothGeometry = new THREE.BoxGeometry(0.22, 0.22, 0.4);
+      for (let index = 0; index < 8; index += 1) {
+        const angle = (index / 8) * Math.PI * 2;
+        group.add(mesh(toothGeometry, main, Math.cos(angle) * 0.75, 1.0 + Math.sin(angle) * 0.75, 0));
+      }
+      const hub = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 20), accent, 0, 1.0, 0);
+      hub.rotation.x = Math.PI / 2;
+      group.add(hub);
+      return { group, top: 1.85, main, accent };
+    }
+    case "helper": {
+      group.add(mesh(new THREE.BoxGeometry(1.6, 0.8, 0.9), main, 0, 0.4, 0));
+      const postGeometry = new THREE.BoxGeometry(0.08, 0.25, 0.08);
+      group.add(mesh(postGeometry, accent, -0.5, 0.92, 0));
+      group.add(mesh(postGeometry, accent, 0.5, 0.92, 0));
+      group.add(mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), accent, 0, 1.05, 0));
+      return { group, top: 1.1, main, accent };
+    }
+    case "storage": {
+      group.add(mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.4, 40), main, 0, 0.7, 0));
+      const ringGeometry = new THREE.TorusGeometry(0.82, 0.035, 12, 48);
+      for (const y of [0.45, 1.05]) {
+        const ring = mesh(ringGeometry, accent, 0, y, 0);
+        ring.rotation.x = Math.PI / 2;
+        group.add(ring);
+      }
+      return { group, top: 1.4, main, accent };
+    }
+    case "package": {
+      group.add(mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), main, 0, 0.65, 0));
+      group.add(mesh(new THREE.BoxGeometry(1.34, 0.28, 1.34), accent, 0, 0.65, 0));
+      return { group, top: 1.3, main, accent };
+    }
+    case "answer": {
+      group.add(mesh(new THREE.BoxGeometry(1.4, 0.8, 1.0), main, 0, 0.4, 0));
+      group.add(mesh(new THREE.BoxGeometry(1.4, 0.06, 0.16), accent, 0, 0.83, 0));
+      group.add(mesh(new THREE.BoxGeometry(0.16, 0.06, 1.0), accent, 0, 0.83, 0));
+      return { group, top: 0.9, main, accent };
+    }
+    default: {
+      group.add(mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), main, 0, 0.7, 0));
+      return { group, top: 1.4, main, accent };
+    }
+  }
 }
 
 export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene): SimpleWorldHandle {
@@ -74,17 +167,12 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
 
   const stationsById = new Map<string, StationView>();
   const stationViews: StationView[] = [];
-  layout.stations.forEach((placed, order) => {
+  layout.stations.forEach((placed) => {
     const info = scene.stations.find((entry) => entry.id === placed.id);
     if (!info) return;
-    const color = STATION_COLORS[order % STATION_COLORS.length]!;
-    const group = new THREE.Group();
+    const look = kindLook(info.kind);
+    const { group, top, main, accent } = buildFigure(info.kind, look.color);
     group.position.set(placed.x, 0, placed.z);
-    const material = new THREE.MeshStandardMaterial({ color: IDLE_COLOR, roughness: 0.9, metalness: 0 });
-    const { geometry, y, top } = stationGeometry(info.shape);
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.y = y;
-    group.add(mesh);
 
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(1.08, 32),
@@ -96,7 +184,7 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.02, 1.24, 48),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: look.color, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.02;
@@ -104,7 +192,7 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
     group.add(ring);
 
     world.add(group);
-    const view: StationView = { id: placed.id, x: placed.x, color, top, group, material, ring };
+    const view: StationView = { id: placed.id, x: placed.x, top, group, main, accent, ring };
     stationsById.set(placed.id, view);
     stationViews.push(view);
   });
@@ -155,17 +243,32 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
   world.add(ball);
 
   const size = { w: 1, h: 1 };
-  let camX: number | null = null;
+  let baseWidth = PORTRAIT_WIDTH;
+  let camCenterX: number | null = null;
+  let camWidth: number | null = null;
   let lastTime = 0;
   let currentStep = 0;
   let currentT = 1;
 
+  const idlePalette = new Map<StationView, { main: THREE.Color; accent: THREE.Color }>();
+  for (const view of stationViews) {
+    const info = scene.stations.find((entry) => entry.id === view.id);
+    const look = kindLook(info?.kind ?? "");
+    const idle = paleColor(look.color);
+    idlePalette.set(view, { main: idle, accent: idle.clone().multiplyScalar(0.8) });
+  }
+
   const apply = () => {
     const step = scene.steps[currentStep] ?? scene.steps[0]!;
     const arrow = arrowForStep(layout, currentStep);
+    const activeLook = kindLook(scene.stations.find((entry) => entry.id === step.station)?.kind ?? "");
+    const activeMain = new THREE.Color(activeLook.color);
+    const activeAccent = activeMain.clone().multiplyScalar(0.55);
     for (const view of stationViews) {
       const active = view.id === step.station;
-      view.material.color.set(active ? view.color : IDLE_COLOR);
+      const idle = idlePalette.get(view)!;
+      view.main.color.copy(active ? activeMain : idle.main);
+      if (view.accent) view.accent.color.copy(active ? activeAccent : idle.accent);
       view.group.scale.setScalar(active ? ACTIVE_SCALE : 1);
       view.ring.visible = active;
     }
@@ -182,18 +285,39 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
         const point = ballPoint(arrow, currentT);
         ball.position.set(point.x, point.y, point.z);
       }
-      const now = performance.now();
-      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
-      lastTime = now;
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (camX === null || reduced) camX = target.x;
-      else if (dt > 0) camX += (target.x - camX) * (1 - Math.exp(-dt / 0.12));
-      const look = new THREE.Vector3(camX, CAMERA_TARGET_Y, 0);
-      camera.position.copy(look).addScaledVector(camDir, CAMERA_DISTANCE);
-      camera.lookAt(look);
-      camera.updateMatrixWorld(true);
     }
+
+    const frame = cameraFrame(layout, currentStep, baseWidth);
+    const now = performance.now();
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
+    lastTime = now;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || camCenterX === null || camWidth === null) {
+      camCenterX = frame.centerX;
+      camWidth = frame.width;
+    } else if (dt > 0) {
+      const k = 1 - Math.exp(-dt / EASE_SECONDS);
+      camCenterX += (frame.centerX - camCenterX) * k;
+      camWidth += (frame.width - camWidth) * k;
+    }
+    const aspect = size.w / size.h;
+    const halfWidth = camWidth / 2;
+    const halfHeight = halfWidth / aspect;
+    camera.left = -halfWidth;
+    camera.right = halfWidth;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    const look = new THREE.Vector3(camCenterX, CAMERA_TARGET_Y, 0);
+    camera.position.copy(look).addScaledVector(camDir, CAMERA_DISTANCE);
+    camera.lookAt(look);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
     renderer.render(world, camera);
+  };
+
+  const project = (point: THREE.Vector3): { x: number; y: number } => {
+    const v = point.clone().project(camera);
+    return { x: (v.x * 0.5 + 0.5) * size.w, y: (-v.y * 0.5 + 0.5) * size.h };
   };
 
   const show = (stepIndex: number, t: number) => {
@@ -209,29 +333,29 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
     size.h = h;
     renderer.setSize(w, h, false);
     const aspect = w / h;
-    const viewWidth = aspect >= 1.3 ? LANDSCAPE_WIDTH : PORTRAIT_WIDTH;
-    const halfWidth = viewWidth / 2;
-    const halfHeight = halfWidth / aspect;
-    camera.left = -halfWidth;
-    camera.right = halfWidth;
-    camera.top = halfHeight;
-    camera.bottom = -halfHeight;
-    camera.updateProjectionMatrix();
+    baseWidth = aspect >= 1.3 ? LANDSCAPE_WIDTH : PORTRAIT_WIDTH;
     apply();
   };
 
   const labels = (): WorldLabel[] => {
     const out: WorldLabel[] = [];
     for (const view of stationViews) {
-      const point = new THREE.Vector3(view.x, 0, 0.95).project(camera);
-      out.push({
-        id: view.id,
-        x: (point.x * 0.5 + 0.5) * size.w,
-        y: (-point.y * 0.5 + 0.5) * size.h,
-      });
+      const point = project(new THREE.Vector3(view.x, 0, 0.95));
+      out.push({ id: view.id, ...point });
     }
     return out;
   };
+
+  const badges = (): WorldLabel[] => {
+    const out: WorldLabel[] = [];
+    for (const view of stationViews) {
+      const point = project(new THREE.Vector3(view.x + 1.05, view.top + 0.1, 0));
+      out.push({ id: view.id, ...point });
+    }
+    return out;
+  };
+
+  const ballPos = () => project(ball.position.clone().add(new THREE.Vector3(0, BALL_RADIUS + 0.15, 0)));
 
   const dispose = () => {
     shaftGeo.dispose();
@@ -247,5 +371,5 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
   };
 
   resize();
-  return { show, resize, labels, dispose };
+  return { show, resize, labels, badges, ballPos, dispose };
 }

@@ -16,7 +16,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - Tour > player (map, code, narration, depth, ask) - `src/app/tour/[owner]/[repo]/page.tsx`, `src/features/player/`
 - Virtual repo (mockup, Express only, not merged) > 3D world + middleware lab - `src/features/repoworld/` (pure engine `simulate.ts`, hand-written station list and overlay `express.ts`, lines, code and notes looked up in the cache with the stop order tested against the analysis flows `data.ts`, live Three.js `world3d.ts` reusing the video props), routes `src/app/world/[owner]/[repo]/` and `/lab`
 - Tour > video export - `src/features/videoworld/` (plan, timeline, roles, props, world, overlay, Three.js stage), `src/app/video-stage/[owner]/[repo]/` (stage page), `src/server/video/` (Nexus video script, Kokoro voice, render job: capture, ffmpeg), `src/app/api/video-render/`, `src/app/api/video-file/`
-- Tour > simple virtual repo - `src/contracts/simpleScene.ts` (scene JSON), `src/server/simple/scene.ts` (Nexus prompt, repair, cache), `src/features/simpleworld/` (layout, Three.js world, page UI), `src/app/simple/[owner]/[repo]/`, `scripts/simple-scene.ts`
+- Tour > simple virtual repo - `src/contracts/simpleScene.ts` (scene JSON), `src/server/simple/scene.ts` (Nexus prompt, repair, cache), `src/features/simpleworld/` (part kinds, layout, Three.js world, page UI), `src/app/simple/[owner]/[repo]/` (draws a missing scene on the first visit), `scripts/simple-scene.ts`; opened from the tour top bar ("Virtual repo")
 
 ## Key Files
 - `src/contracts/` - zod schemas: TourSpec, NexusEvent, etc.

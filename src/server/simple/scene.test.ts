@@ -64,7 +64,7 @@ function replyWith(stations: Array<{ id: string; module: string }>, steps: Array
       id: entry.id,
       name: "Front door",
       sentence: "Takes the request first.",
-      shape: "box",
+      kind: "Entry ",
       module: entry.module,
     })),
     steps: steps.map((entry) => ({
@@ -171,5 +171,21 @@ describe("repairScene", () => {
     expect(repaired.steps[0]!.lines).toEqual([10, 20]);
     expect(repaired.steps[1]!.lines).toEqual([30, 42]);
     expect(repaired.steps[2]!.lines).toBeUndefined();
+  });
+
+  it("lowercases and trims the kind", () => {
+    const spec = makeSpec();
+    const reply = replyWith(
+      [{ id: "door", module: "front" }, { id: "list", module: "routes" }],
+      [
+        { station: "door", file: "src/index.ts" },
+        { station: "list", file: "src/routes.ts" },
+        { station: "door", file: "src/index.ts" },
+        { station: "list", file: "src/routes.ts" },
+        { station: "door", file: "src/index.ts" },
+      ],
+    );
+    const repaired = repairScene(reply, spec) as { stations: Array<{ kind: string }> };
+    expect(repaired.stations.every((entry) => entry.kind === "entry")).toBe(true);
   });
 });

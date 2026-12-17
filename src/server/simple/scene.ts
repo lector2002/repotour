@@ -15,11 +15,22 @@ const SYSTEM = [
   "Answer with JSON only, no prose.",
   "Pick the one main journey a newcomer should follow: what happens when someone uses this project. Prefer the flow in the input that best shows what the project does for its user.",
   "Follow only the normal, successful path. Leave out errors, special cases and optional extras.",
-  "The first station is a sphere for the person or program that uses the project, like \"You\", \"Your browser\" or \"Your program\". The first step starts there, and the last step brings the result back there.",
+  "The first station is the person or program that uses the project, like \"You\", \"Your browser\" or \"Your program\". The first step starts there, and the last step brings the result back there.",
   "Write for a 12-year-old who has never coded. Avoid technical words such as header, query, parse, normalize, endpoint, JSON, middleware, router, encode, instance or prototype; say what they mean in everyday words instead, like \"the address you typed\" or \"the list of pages\".",
   "In each say, name who acts: the project by its name, or the part, like \"Express finds the page you asked for.\"",
-  'stations: 2 to 6 parts of the project from the input modules, in the order the journey first meets them. name: 1 to 3 plain words a non-coder understands, like "Front door" or "Route list"; never a file name or a function name. sentence: one short sentence on what this part does. module: the id of the input module this part is.',
-  'shape: "sphere" for the outside world (the person, the browser, the terminal, the calling program); "cylinder" for a part that holds things (a list, settings, saved data); "box" for a part that does work.',
+  "stations: 2 to 6 parts of the project from the input modules, in the order the journey first meets them. sentence: one short sentence on what this part does. module: the id of the input module this part is.",
+  'name: say what the part does for the request in 1 to 3 everyday words, like "Front door", "Login check" or "Page builder". Never use vague words like core, shared, helpers, utils, common, details, manager or handler.',
+  "kind: one of person, entry, router, checker, worker, helper, storage, package, answer.",
+  "- person: the person or program that uses the project.",
+  "- entry: where a request or call comes in.",
+  "- router: picks which way the request goes.",
+  "- checker: checks or changes the request before it goes on (middleware, login, validation).",
+  "- worker: does the main job.",
+  "- helper: small tools the other parts borrow.",
+  "- storage: holds data, settings or lists.",
+  "- package: an outside library the project uses.",
+  "- answer: builds or sends the answer back.",
+  "The first station is the person. Two parts get the same kind only when they do the same kind of job.",
   'ball: 1 to 4 words for the one thing that travels through the picture, like "your page request" or "the text to color".',
   "steps: 5 to 7. Each step moves the ball to one station; two steps in a row never use the same station. The ball may come back to an earlier station, for example with the answer.",
   'say: one sentence of at most 14 words in the present tense, in everyday words, about what happens at this step, like "Express checks who you are before it shows the page." Never use code names, file names, dots between words, brackets, underscores or camelCase.',
@@ -95,7 +106,7 @@ export function buildScenePrompt(spec: TourSpec): { system: string; user: string
 type RawReply = {
   title?: unknown;
   ball?: unknown;
-  stations?: Array<{ id?: unknown; name?: unknown; sentence?: unknown; shape?: unknown; module?: unknown }>;
+  stations?: Array<{ id?: unknown; name?: unknown; sentence?: unknown; kind?: unknown; module?: unknown }>;
   steps?: Array<{ station?: unknown; say?: unknown; carrying?: unknown; file?: unknown; lines?: unknown }>;
 };
 
@@ -158,7 +169,7 @@ export function repairScene(reply: unknown, spec: TourSpec): unknown {
       id: asString(station?.id),
       name: asString(station?.name),
       sentence: asString(station?.sentence),
-      shape: asString(station?.shape),
+      kind: asString(station?.kind).trim().toLowerCase(),
       module: asString(station?.module),
     })),
     steps: repairedSteps,
@@ -216,7 +227,7 @@ export async function generateSimpleScene(owner: string, repo: string): Promise<
   }
 
   const record: SimpleSceneRecord = {
-    version: 1,
+    version: 2,
     owner,
     repo,
     sha,

@@ -767,6 +767,50 @@ async function checkMapEdges(browser) {
   await page.close();
 }
 
+async function checkSimpleLink(browser, viewport, label) {
+  const page = await browser.newPage({ viewport });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${BASE}/tour/expressjs/express`, { waitUntil: "domcontentloaded" });
+  await waitForTour(page);
+
+  const link = page.locator('a[aria-label="Open the virtual repo"]').first();
+  const href = await link.getAttribute("href").catch(() => null);
+  record(
+    `${label}: virtual repo link points to /simple/<owner>/<repo>`,
+    href === "/simple/expressjs/express",
+    href ?? "missing",
+  );
+
+  const box = await link.boundingBox().catch(() => null);
+  const visible =
+    (await link.isVisible().catch(() => false)) &&
+    Boolean(box) &&
+    box.x >= 0 &&
+    box.x + box.width <= viewport.width + 1 &&
+    box.y >= 0;
+  record(
+    `${label}: virtual repo link is visible in the top bar`,
+    visible,
+    box ? `${Math.round(box.width)}x${Math.round(box.height)} at x=${Math.round(box.x)}` : "missing",
+  );
+
+  const bar = await page.evaluate(() => {
+    const header = document.querySelector("header");
+    if (!header) return null;
+    const box = header.getBoundingClientRect();
+    return { scrollWidth: header.scrollWidth, clientWidth: header.clientWidth, right: box.right, left: box.left };
+  });
+  record(
+    `${label}: top bar does not overflow at ${viewport.width}px`,
+    Boolean(bar) && bar.scrollWidth <= bar.clientWidth + 1 && bar.right <= viewport.width + 1 && bar.left >= -1,
+    bar ? `scroll ${bar.scrollWidth} of ${bar.clientWidth}` : "missing",
+  );
+
+  record(`${label}: no page errors`, errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 const browser = await chromium.launch();
 try {
   await checkDesktop(browser, 1);
@@ -786,6 +830,8 @@ try {
   await checkNarrationMarkup(browser);
   await checkPhoneTargets(browser);
   await checkMapEdges(browser);
+  await checkSimpleLink(browser, DESKTOP, "virtual repo desktop");
+  await checkSimpleLink(browser, PHONE, "virtual repo phone");
 } finally {
   await browser.close();
 }

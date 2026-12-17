@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { readTour, readTourBundle } from "@/server/analyze/store";
-import { readSimpleScene } from "@/server/simple/scene";
+import { generateSimpleScene, readSimpleScene } from "@/server/simple/scene";
+import { friendlyApiMessage, NexusApiError } from "@/server/nexus/client";
 import { SimpleWorld } from "@/features/simpleworld/SimpleWorld";
 
 export const dynamic = "force-dynamic";
@@ -15,20 +16,33 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: `${decodeURIComponent(owner)}/${decodeURIComponent(repo)} in one picture · RepoTour` };
 }
 
+function Notice({ owner, repo, message }: { owner: string; repo: string; message: string }) {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-6">
+      <h1 className="font-display text-[28px] text-text">No simple picture yet for this repo.</h1>
+      <p className="text-sm text-muted">{message}</p>
+      <Link href={`/tour/${owner}/${repo}`} className="text-accent hover:underline">
+        Go to the tour
+      </Link>
+    </main>
+  );
+}
+
 export default async function SimplePage({ params }: { params: Params }) {
   const { owner: rawOwner, repo: rawRepo } = await params;
   const owner = decodeURIComponent(rawOwner);
   const repo = decodeURIComponent(rawRepo);
-  const record = await readSimpleScene(owner, repo);
+  let record = await readSimpleScene(owner, repo);
   if (!record) {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-6">
-        <h1 className="font-display text-[28px] text-text">No simple picture yet for this repo.</h1>
-        <Link href={`/tour/${owner}/${repo}`} className="text-accent hover:underline">
-          Go to the tour
-        </Link>
-      </main>
-    );
+    try {
+      record = await generateSimpleScene(owner, repo);
+    } catch (error) {
+      const message = error instanceof NexusApiError ? friendlyApiMessage(error) : error instanceof Error ? error.message : "The picture could not be drawn.";
+      return <Notice owner={owner} repo={repo} message={message} />;
+    }
+  }
+  if (!record) {
+    return <Notice owner={owner} repo={repo} message="This repo needs a tour first." />;
   }
 
   const [bundle, tour] = await Promise.all([readTourBundle(owner, repo, record.sha), readTour(owner, repo, record.sha)]);
