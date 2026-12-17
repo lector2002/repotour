@@ -6,7 +6,7 @@ import type { SimpleSceneRecord } from "@/contracts";
 import { useReducedMotion } from "@/features/player/useReducedMotion";
 import { createSimpleWorld, type SimpleWorldHandle } from "./world";
 
-type Snippet = { file: string; start: number; lines: string[] };
+type Snippet = { file: string; start: number; lines: string[]; from: string };
 
 type Props = {
   record: SimpleSceneRecord;
@@ -293,6 +293,7 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
             </div>
           ) : null}
           <div>
+            {snippet ? <p className="mb-1 text-sm text-muted">From the tour step &quot;{snippet.from}&quot;</p> : null}
             <p className="font-mono text-xs text-muted">
               {snippet ? `${snippet.file}:${snippet.start}–${snippet.start + snippet.lines.length - 1}` : step.file}
             </p>

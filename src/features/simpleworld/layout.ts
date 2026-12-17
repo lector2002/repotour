@@ -115,6 +115,10 @@ export function arrowForStep(layout: SceneLayout, stepIndex: number): Arrow | nu
   return layout.stepArrows[stepIndex] ?? null;
 }
 
+export function isLaneArrow(arrow: Arrow): boolean {
+  return arrow.points.length > 2;
+}
+
 export function ballPoint(arrow: Arrow, t: number): Point3 {
   const points = arrow.points;
   const first = points[0] ?? { x: 0, y: ARROW_Y, z: 0 };

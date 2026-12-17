@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { readTourBundle } from "@/server/analyze/store";
+import { readTour, readTourBundle } from "@/server/analyze/store";
 import { readSimpleScene } from "@/server/simple/scene";
 import { SimpleWorld } from "@/features/simpleworld/SimpleWorld";
 
@@ -31,17 +31,21 @@ export default async function SimplePage({ params }: { params: Params }) {
     );
   }
 
-  const bundle = await readTourBundle(owner, repo, record.sha);
+  const [bundle, tour] = await Promise.all([readTourBundle(owner, repo, record.sha), readTour(owner, repo, record.sha)]);
   const fileByPath = new Map((bundle?.files ?? []).map((file) => [file.path, file]));
-  const snippets: Record<string, { file: string; start: number; lines: string[] }> = {};
+  const snippets: Record<string, { file: string; start: number; lines: string[]; from: string }> = {};
   record.scene.steps.forEach((step, index) => {
     if (!step.lines || !step.file) return;
+    const match = tour?.steps.find(
+      (entry) => entry.file === step.file && entry.lines[0] === step.lines![0] && entry.lines[1] === step.lines![1],
+    );
+    if (!match) return;
     const file = fileByPath.get(step.file);
     if (!file) return;
     const start = step.lines[0];
     const lines = file.content.split(/\r?\n/).slice(start - 1, start - 1 + MAX_SNIPPET_LINES);
     if (lines.length === 0) return;
-    snippets[String(index)] = { file: step.file, start, lines };
+    snippets[String(index)] = { file: step.file, start, lines, from: match.title };
   });
 
   const labLink = owner === "expressjs" && repo === "express" ? "/world/expressjs/express/lab" : undefined;

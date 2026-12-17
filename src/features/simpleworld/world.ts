@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { SimpleScene, SimpleShape } from "@/contracts";
-import { arrowForStep, ballPoint, layoutScene, type Arrow } from "./layout";
+import { arrowForStep, ballPoint, isLaneArrow, layoutScene, type Arrow } from "./layout";
 
 const FLOOR_COLOR = "#f3efe7";
 const GRID_COLOR = "#e7e1d6";
@@ -35,7 +35,7 @@ type StationView = {
   ring: THREE.Mesh;
 };
 
-type ArrowView = { arrow: Arrow; material: THREE.MeshStandardMaterial };
+type ArrowView = { arrow: Arrow; group: THREE.Group; material: THREE.MeshStandardMaterial };
 
 function stationGeometry(shape: SimpleShape): { geometry: THREE.BufferGeometry; y: number; top: number } {
   if (shape === "sphere") return { geometry: new THREE.SphereGeometry(0.8, 32, 24), y: 0.8, top: 1.6 };
@@ -145,7 +145,7 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
       }
     });
     world.add(group);
-    arrowViews.push({ arrow, material });
+    arrowViews.push({ arrow, group, material });
   }
 
   const ball = new THREE.Mesh(
@@ -170,7 +170,9 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
       view.ring.visible = active;
     }
     for (const view of arrowViews) {
-      view.material.color.set(view.arrow === arrow ? ARROW_CURRENT : ARROW_IDLE);
+      const current = view.arrow === arrow;
+      view.material.color.set(current ? ARROW_CURRENT : ARROW_IDLE);
+      view.group.visible = isLaneArrow(view.arrow) ? current : true;
     }
     const target = stationsById.get(step.station);
     if (target) {

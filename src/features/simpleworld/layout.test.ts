@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SimpleScene } from "@/contracts";
-import { arrowForStep, ballPoint, GAP, LANE_Z, layoutScene, type Arrow } from "./layout";
+import { arrowForStep, ballPoint, GAP, isLaneArrow, LANE_Z, layoutScene, type Arrow } from "./layout";
 
 function station(id: string, index: number) {
   return { id, name: `Part ${index}`, sentence: "Does its part of the job.", shape: "box" as const, module: "core" };
@@ -109,6 +109,16 @@ describe("layoutScene", () => {
     const mid = ballPoint(arrow, 0.5);
     expect(mid.x).toBeCloseTo(0, 5);
     expect(mid.y).toBe(0.4);
+  });
+
+  it("tells lane arrows from neighbour arrows", () => {
+    const layout = layoutScene(sixStationScene());
+    const lane = layout.arrows.filter((arrow) => isLaneArrow(arrow));
+    const neighbours = layout.arrows.filter((arrow) => !isLaneArrow(arrow));
+    expect(lane.map((arrow) => `${arrow.from}>${arrow.to}`)).toEqual(["f>a"]);
+    expect(neighbours.map((arrow) => `${arrow.from}>${arrow.to}`)).toEqual(["a>b", "b>c", "c>d", "d>e", "e>f"]);
+    for (const arrow of lane) expect(arrow.points.length).toBeGreaterThan(2);
+    for (const arrow of neighbours) expect(arrow.points).toHaveLength(2);
   });
 
   it("follows a long hop by length", () => {
