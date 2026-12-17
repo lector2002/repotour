@@ -85,6 +85,13 @@ export const simpleSceneSchema = z
       }
       ids.add(station.id);
     });
+    const firstStation = scene.stations[0];
+    if (firstStation && firstStation.kind !== "person") {
+      ctx.addIssue({ code: "custom", path: ["stations", 0, "kind"], message: "The first station must have kind person." });
+    }
+    if (firstStation && scene.steps[0] && scene.steps[0].station !== firstStation.id) {
+      ctx.addIssue({ code: "custom", path: ["steps", 0, "station"], message: "The first step must be at the first station, the person." });
+    }
     scene.steps.forEach((step, index) => {
       if (!ids.has(step.station)) {
         ctx.addIssue({ code: "custom", path: ["steps", index, "station"], message: "Unknown station id." });

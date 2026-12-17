@@ -2,21 +2,21 @@ import { describe, expect, it } from "vitest";
 import { isPlainSentence, simpleSceneRecordSchema, simpleSceneReplySchema, simpleSceneSchema, type SimpleScene } from "./simpleScene";
 import { toJsonSchema } from "./jsonSchema";
 
-function station(id: string, name = "Front door") {
-  return { id, name, sentence: "Takes the request first.", kind: "entry", module: "core" };
+function station(id: string, name = "Front door", kind = "entry") {
+  return { id, name, sentence: "Takes the request first.", kind, module: "core" };
 }
 
 function makeScene(): SimpleScene {
   return {
     title: "A tiny picture of Express",
     ball: "your page request",
-    stations: [station("front-door"), station("route-list", "Route list"), station("answer", "Page builder")],
+    stations: [station("you", "You", "person"), station("route-list", "Route list", "router"), station("answer", "Page builder", "answer")],
     steps: [
-      { station: "front-door", say: "Your request knocks at the front door.", carrying: "a page request", file: "index.js" },
+      { station: "you", say: "You ask the server for a page.", carrying: "a page request", file: "index.js" },
       { station: "route-list", say: "The route list picks where it goes.", carrying: "a matching route", file: "lib/express.js" },
       { station: "answer", say: "The answer goes back out the door.", carrying: "the finished page", file: "lib/express.js" },
       { station: "route-list", say: "The list checks one more rule.", carrying: "a checked route", file: "lib/express.js" },
-      { station: "front-door", say: "The page reaches you at last.", carrying: "your finished page", file: "index.js" },
+      { station: "you", say: "The page reaches you at last.", carrying: "your finished page", file: "index.js" },
     ],
   };
 }
@@ -72,14 +72,30 @@ describe("simpleSceneSchema", () => {
     unknown.steps[1]!.station = "nowhere";
     expect(simpleSceneSchema.safeParse(unknown).success).toBe(false);
     const duplicate = makeScene();
-    duplicate.stations.push(station("front-door"));
+    duplicate.stations.push(station("you", "You", "person"));
     expect(simpleSceneSchema.safeParse(duplicate).success).toBe(false);
   });
 
   it("rejects the same station twice in a row", () => {
     const scene = makeScene();
-    scene.steps[1]!.station = "front-door";
+    scene.steps[1]!.station = "you";
     expect(simpleSceneSchema.safeParse(scene).success).toBe(false);
+  });
+
+  it("rejects a scene whose first step is not at the person station", () => {
+    const scene = makeScene();
+    scene.steps[0]!.station = "route-list";
+    expect(simpleSceneSchema.safeParse(scene).success).toBe(false);
+  });
+
+  it("rejects a scene whose first station is not a person", () => {
+    const scene = makeScene();
+    scene.stations[0]!.kind = "entry";
+    expect(simpleSceneSchema.safeParse(scene).success).toBe(false);
+    const reordered = makeScene();
+    reordered.stations = [reordered.stations[1]!, reordered.stations[0]!, reordered.stations[2]!];
+    reordered.steps[0]!.station = "route-list";
+    expect(simpleSceneSchema.safeParse(reordered).success).toBe(false);
   });
 
   it("rejects a say with code names", () => {

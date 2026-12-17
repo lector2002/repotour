@@ -30,7 +30,7 @@ const SYSTEM = [
   "- storage: holds data, settings or lists.",
   "- package: an outside library the project uses.",
   "- answer: builds or sends the answer back.",
-  "The first station is the person. Two parts get the same kind only when they do the same kind of job.",
+  "The first station is the person. The first step is at the person station. Two parts get the same kind only when they do the same kind of job.",
   'ball: 1 to 4 words for the one thing that travels through the picture, like "your page request" or "the text to color".',
   "steps: 5 to 7. Each step moves the ball to one station; two steps in a row never use the same station. The ball may come back to an earlier station, for example with the answer.",
   'say: one sentence of at most 14 words in the present tense, in everyday words, about what happens at this step, like "Express checks who you are before it shows the page." Never use code names, file names, dots between words, brackets, underscores or camelCase.',
@@ -189,38 +189,54 @@ function sceneFile(owner: string, repo: string, sha: string): string {
   return join(cacheDir(owner, repo, sha), "simple-scene.json");
 }
 
+export class NoTourError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NoTourError";
+  }
+}
+
 export async function generateSimpleScene(owner: string, repo: string): Promise<SimpleSceneRecord> {
   const sha = await latestTourSha(owner, repo);
-  if (!sha) throw new Error(`No tour found for ${owner}/${repo}. Analyze the repo first.`);
+  if (!sha) throw new NoTourError(`No tour found for ${owner}/${repo}. Analyze the repo first.`);
   const spec = await readTour(owner, repo, sha);
-  if (!spec) throw new Error(`The cached tour for ${owner}/${repo} could not be read.`);
+  if (!spec) throw new NoTourError(`The cached tour for ${owner}/${repo} could not be read.`);
 
   let model = "";
   let provider: string | undefined;
   let ms = 0;
-  let retries = 0;
+  let attempts = 0;
   const prompt = buildScenePrompt(spec);
-  const reply = await callJson({
-    stage: "video",
-    label: "Simple scene",
-    system: prompt.system,
-    user: prompt.user,
-    schema: simpleSceneReplySchema,
-    schemaName: "simple_scene",
-    reasoningEffort: "medium",
-    maxTokens: 12000,
-    onEvent: (event) => {
-      if (event.status === "done") {
-        if (event.model) model = event.model;
-        if (event.provider) provider = event.provider;
-        if (typeof event.ms === "number") ms = event.ms;
-      }
-      if (event.status === "retry") retries += 1;
-    },
-  });
 
-  const repaired = repairScene(reply, spec);
-  const parsed = simpleSceneSchema.safeParse(repaired);
+  const ask = async (user: string): Promise<SimpleSceneReply> => {
+    attempts += 1;
+    return callJson({
+      stage: "video",
+      label: "Simple scene",
+      system: prompt.system,
+      user,
+      schema: simpleSceneReplySchema,
+      schemaName: "simple_scene",
+      reasoningEffort: "medium",
+      maxTokens: 12000,
+      onEvent: (event) => {
+        if (event.status === "done") {
+          if (event.model) model = event.model;
+          if (event.provider) provider = event.provider;
+          if (typeof event.ms === "number") ms += event.ms;
+        }
+        if (event.status === "retry") attempts += 1;
+      },
+    });
+  };
+
+  let reply = await ask(prompt.user);
+  let parsed = simpleSceneSchema.safeParse(repairScene(reply, spec));
+  if (!parsed.success) {
+    const problems = parsed.error.issues.slice(0, 6).map((issue) => issue.message).join("; ");
+    reply = await ask(`${prompt.user}\n\nThe previous answer broke these rules: ${problems}`);
+    parsed = simpleSceneSchema.safeParse(repairScene(reply, spec));
+  }
   if (!parsed.success) {
     const detail = parsed.error.issues.slice(0, 4).map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`).join("; ");
     throw new Error(`The simple scene for ${owner}/${repo} was not valid after repair. ${detail}`);
@@ -235,7 +251,7 @@ export async function generateSimpleScene(owner: string, repo: string): Promise<
     model,
     ...(provider ? { provider } : {}),
     ms,
-    attempts: 1 + retries,
+    attempts,
     generatedAt: Date.now(),
   };
 

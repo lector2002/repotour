@@ -39,4 +39,12 @@ describe("kindLook", () => {
       expect(kindIconPath(figure).length, figure).toBeGreaterThan(0);
     }
   });
+
+  it("gives every kind a non-empty icon", () => {
+    for (const kind of SIMPLE_KINDS) {
+      const paths = kindIconPath(kindLook(kind).figure);
+      expect(paths.length, kind).toBeGreaterThan(0);
+      for (const path of paths) expect(path.trim().length, kind).toBeGreaterThan(0);
+    }
+  });
 });

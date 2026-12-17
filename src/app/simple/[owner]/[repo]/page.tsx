@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { readTour, readTourBundle } from "@/server/analyze/store";
-import { generateSimpleScene, readSimpleScene } from "@/server/simple/scene";
+import { generateSimpleScene, NoTourError, readSimpleScene } from "@/server/simple/scene";
 import { friendlyApiMessage, NexusApiError } from "@/server/nexus/client";
 import { SimpleWorld } from "@/features/simpleworld/SimpleWorld";
 
@@ -37,12 +37,18 @@ export default async function SimplePage({ params }: { params: Params }) {
     try {
       record = await generateSimpleScene(owner, repo);
     } catch (error) {
-      const message = error instanceof NexusApiError ? friendlyApiMessage(error) : error instanceof Error ? error.message : "The picture could not be drawn.";
-      return <Notice owner={owner} repo={repo} message={message} />;
+      if (error instanceof NexusApiError) {
+        return <Notice owner={owner} repo={repo} message={friendlyApiMessage(error)} />;
+      }
+      if (error instanceof NoTourError) {
+        return <Notice owner={owner} repo={repo} message="This repo has no tour yet. Open it on RepoTour first." />;
+      }
+      console.error(error);
+      return <Notice owner={owner} repo={repo} message="The picture could not be drawn. Try again in a minute." />;
     }
   }
   if (!record) {
-    return <Notice owner={owner} repo={repo} message="This repo needs a tour first." />;
+    return <Notice owner={owner} repo={repo} message="This repo has no tour yet. Open it on RepoTour first." />;
   }
 
   const [bundle, tour] = await Promise.all([readTourBundle(owner, repo, record.sha), readTour(owner, repo, record.sha)]);

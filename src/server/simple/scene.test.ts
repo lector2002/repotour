@@ -1,9 +1,37 @@
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TourSpec } from "@/contracts";
 import { latestTourSha, readTour } from "@/server/analyze/store";
-import { buildScenePrompt, repairScene } from "./scene";
+import { callJson } from "@/server/nexus/client";
+import { buildScenePrompt, generateSimpleScene, repairScene } from "./scene";
+
+vi.mock("@/server/nexus/client", () => ({ callJson: vi.fn() }));
+
+let tempRoot = "";
+vi.mock("@/server/ingest", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/server/ingest")>();
+  return {
+    ...actual,
+    cacheDir: (owner: string, repo: string, sha: string) =>
+      owner === "acme" ? join(tempRoot, `${owner}__${repo}`, sha) : actual.cacheDir(owner, repo, sha),
+  };
+});
+
+vi.mock("@/server/analyze/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/server/analyze/store")>();
+  const synthetic = (owner: string, repo: string) => owner === "acme" && repo === "widgets";
+  return {
+    ...actual,
+    latestTourSha: async (owner: string, repo: string) => (synthetic(owner, repo) ? "abc123" : actual.latestTourSha(owner, repo)),
+    readTour: async (owner: string, repo: string, sha: string) =>
+      synthetic(owner, repo) ? makeSpec() : actual.readTour(owner, repo, sha),
+  };
+});
+
+const mockedCallJson = vi.mocked(callJson);
 
 const hasExpress = existsSync(join(process.cwd(), "cache", "expressjs__express"));
 
@@ -187,5 +215,77 @@ describe("repairScene", () => {
     );
     const repaired = repairScene(reply, spec) as { stations: Array<{ kind: string }> };
     expect(repaired.stations.every((entry) => entry.kind === "entry")).toBe(true);
+  });
+});
+
+function validReply(moduleId: string, file: string, firstKind = "person") {
+  const names = ["You", "Front door", "Page builder"];
+  const kinds = [firstKind, "entry", "answer"];
+  const ids = ["you", "door", "page"];
+  return {
+    title: "A tiny picture",
+    ball: "a page request",
+    stations: ids.map((id, index) => ({
+      id,
+      name: names[index]!,
+      sentence: "Does its part of the request.",
+      kind: kinds[index]!,
+      module: moduleId,
+    })),
+    steps: [
+      { station: "you", say: "You ask for a page.", carrying: "a page request", file },
+      { station: "door", say: "The door takes the request.", carrying: "a page request", file },
+      { station: "page", say: "The builder makes the page.", carrying: "the page", file },
+      { station: "door", say: "The door sends the page out.", carrying: "the page", file },
+      { station: "you", say: "You see the finished page.", carrying: "the page", file },
+    ],
+  };
+}
+
+describe("generateSimpleScene", () => {
+  beforeAll(async () => {
+    tempRoot = await mkdtemp(join(tmpdir(), "repotour-simple-scene-"));
+  });
+
+  afterAll(async () => {
+    await rm(tempRoot, { recursive: true, force: true });
+  });
+
+  beforeEach(() => {
+    mockedCallJson.mockReset();
+  });
+
+  it("asks once more when the first answer breaks the strict rules and counts attempts", async () => {
+    const bad = validReply("front", "src/index.ts", "entry");
+    const good = validReply("front", "src/index.ts", "person");
+    let call = 0;
+    mockedCallJson.mockImplementation(async (input) => {
+      call += 1;
+      input.onEvent?.({ id: "1", stage: "video", label: "Simple scene", status: "done", model: "test-model", provider: "TestProvider", ms: 100, startedAt: 0, recorded: false });
+      if (call === 1) {
+        expect(input.user).not.toContain("The previous answer broke these rules");
+        return bad as never;
+      }
+      expect(input.user).toContain("The previous answer broke these rules");
+      expect(input.user).toContain("person");
+      return good as never;
+    });
+    const record = await generateSimpleScene("acme", "widgets");
+    expect(mockedCallJson).toHaveBeenCalledTimes(2);
+    expect(record.attempts).toBe(2);
+    expect(record.ms).toBe(200);
+    expect(record.model).toBe("test-model");
+    expect(record.provider).toBe("TestProvider");
+    expect(record.scene.stations[0]!.kind).toBe("person");
+  });
+
+  it("throws when the second answer still breaks the rules", async () => {
+    const bad = validReply("front", "src/index.ts", "entry");
+    mockedCallJson.mockImplementation(async (input) => {
+      input.onEvent?.({ id: "1", stage: "video", label: "Simple scene", status: "done", model: "test-model", ms: 100, startedAt: 0, recorded: false });
+      return bad as never;
+    });
+    await expect(generateSimpleScene("acme", "widgets")).rejects.toThrow(/not valid after repair/);
+    expect(mockedCallJson).toHaveBeenCalledTimes(2);
   });
 });

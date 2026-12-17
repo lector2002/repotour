@@ -16,6 +16,7 @@ const CAMERA_TARGET_Y = 0.5;
 const LANDSCAPE_WIDTH = 15.5;
 const PORTRAIT_WIDTH = 9.5;
 const EASE_SECONDS = 0.12;
+const CAM_DIR = new THREE.Vector3(0.1, 0.8, 0.62).normalize();
 
 export type WorldLabel = { id: string; x: number; y: number };
 
@@ -87,18 +88,22 @@ function buildFigure(kind: string, color: string): { group: THREE.Group; top: nu
     }
     case "worker": {
       group.add(mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), accent, 0, 0.125, 0));
-      const disc = mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.35, 40), main, 0, 1.0, 0);
+      const face = new THREE.Group();
+      const disc = mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.35, 40), main, 0, 0, 0);
       disc.rotation.x = Math.PI / 2;
-      group.add(disc);
+      face.add(disc);
       const toothGeometry = new THREE.BoxGeometry(0.22, 0.22, 0.4);
       for (let index = 0; index < 8; index += 1) {
         const angle = (index / 8) * Math.PI * 2;
-        group.add(mesh(toothGeometry, main, Math.cos(angle) * 0.75, 1.0 + Math.sin(angle) * 0.75, 0));
+        face.add(mesh(toothGeometry, main, Math.cos(angle) * 0.75, Math.sin(angle) * 0.75, 0));
       }
-      const hub = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 20), accent, 0, 1.0, 0);
+      const hub = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 20), accent, 0, 0, 0);
       hub.rotation.x = Math.PI / 2;
-      group.add(hub);
-      return { group, top: 1.85, main, accent };
+      face.add(hub);
+      face.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), CAM_DIR);
+      face.position.y = 1.05;
+      group.add(face);
+      return { group, top: 1.9, main, accent };
     }
     case "helper": {
       group.add(mesh(new THREE.BoxGeometry(1.6, 0.8, 0.9), main, 0, 0.4, 0));
@@ -146,7 +151,7 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
   const world = new THREE.Scene();
   world.background = new THREE.Color(FLOOR_COLOR);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  const camDir = new THREE.Vector3(0.1, 0.8, 0.62).normalize();
+  const camDir = CAM_DIR.clone();
 
   world.add(new THREE.HemisphereLight(0xffffff, 0xd6d0c4, 1.3));
   const sun = new THREE.DirectionalLight(0xfff8ee, 1.6);
