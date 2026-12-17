@@ -94,12 +94,12 @@ export function RepoWorld({ data, mode }: Props) {
   const chain = mode === "lab" ? history.chain : DEFAULT_CHAIN;
   const [preset, setPreset] = useState<PresetId>("normal");
   const [picked, setPicked] = useState<string | null>(null);
-  const [previous, setPrevious] = useState<ReturnType<typeof summarize> | null>(null);
   const reduced = useReducedMotion();
   const ticks = useMemo(() => simulate(chain, preset), [chain, preset]);
   const playback = usePlayback(ticks.length, reduced);
   const tick = ticks[Math.min(playback.index, ticks.length - 1)]!;
   const result = useMemo(() => summarize(ticks), [ticks]);
+  const baseline = useMemo(() => summarize(simulate(DEFAULT_CHAIN, preset)), [preset]);
   const finished = playback.index === ticks.length - 1 && playback.frac >= 1;
 
   const { restart } = playback;
@@ -111,7 +111,6 @@ export function RepoWorld({ data, mode }: Props) {
   }, [ticks, restart]);
 
   const edit = (apply: () => void) => {
-    setPrevious(result);
     autoplay.current = true;
     apply();
   };
@@ -179,10 +178,10 @@ export function RepoWorld({ data, mode }: Props) {
               <p className="panel rounded-xl px-4 py-3 text-sm text-muted" data-testid="result">
                 <span className="text-text">Answer: {result.status}</span>
                 {answeredBy ? <> from {answeredBy}</> : null}. {result.ran.length} middleware ran, {result.skipped.length} were skipped.
-                {mode === "lab" && previous ? (
+                {mode === "lab" ? (
                   <span className="mt-1 block">
-                    Before your last change: {previous.status}
-                    {previous.status !== result.status ? <span className="text-warning"> (changed)</span> : <span> (same)</span>}.
+                    With the starting list the answer was {baseline.status}
+                    {baseline.status !== result.status ? <span className="text-warning">, so your change made a difference</span> : null}.
                   </span>
                 ) : null}
               </p>

@@ -199,7 +199,8 @@ export function createWorld(
       const target = Math.min(Math.max(focus.dot(right), minR + halfW), maxR - halfW);
       centerR = target;
     }
-    const centerU = (minU + maxU) / 2;
+    // On a phone the labels hang below the front row, so the board sits higher in the frame.
+    const centerU = (minU + maxU) / 2 - (narrow ? height * 0.14 : 0);
     const center = right.clone().multiplyScalar(centerR).add(up.clone().multiplyScalar(centerU));
     camera.left = (-height * aspect) / 2;
     camera.right = (height * aspect) / 2;
