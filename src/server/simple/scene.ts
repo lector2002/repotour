@@ -31,7 +31,7 @@ const SYSTEM = [
   "- worker: does the main job.",
   "- helper: small tools the other parts borrow.",
   "- storage: holds data, settings or lists.",
-  "- package: an outside library the project uses (shown as books).",
+  "- package: an outside library the project uses.",
   "- answer: builds or sends the answer back.",
   "The first station is the person. The first step is at the person station. Two parts get the same kind only when they do the same kind of job.",
   'ball: 1 to 4 words for the one thing that travels through the picture, like "your page request" or "the text to color".',

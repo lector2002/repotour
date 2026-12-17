@@ -135,7 +135,7 @@ describe("buildScenePrompt", () => {
     expect(prompt.system).toContain("You draw a tiny picture story of one software project for a person who has never written code.");
     expect(prompt.system).toContain("state: 1 to 4 short name and value pairs");
     expect(prompt.system).toContain("line: the line number of the definition in that file");
-    expect(prompt.system).toContain("package: an outside library the project uses (shown as books).");
+    expect(prompt.system).toContain("package: an outside library the project uses.");
   });
 
   it("cuts the outlines first when the analysis is too long", () => {

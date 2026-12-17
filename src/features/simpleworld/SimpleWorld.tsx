@@ -18,6 +18,7 @@ type Props = {
 const STEP_MS = 4000;
 const TRAVEL_MS = 1200;
 const CROWDED_PX = 96;
+const EDGE_PX = 4;
 
 function Icon({ d }: { d: string }) {
   return (
@@ -86,11 +87,15 @@ export function SimpleWorld({ record, snippets }: Props) {
     const labels = world.labels();
     const xs = labels.map((label) => label.x).sort((a, b) => a - b);
     const crowded = xs.some((x, i) => i > 0 && x - xs[i - 1]! < CROWDED_PX);
+    const boxWidth = boxRef.current?.clientWidth ?? 0;
     for (const label of labels) {
       const el = labelRefs.current.get(label.id);
       if (!el) continue;
-      el.style.transform = `translate(${label.x}px, ${label.y}px) translate(-50%, 0)`;
-      el.style.visibility = crowded && el.dataset.active !== "true" ? "hidden" : "visible";
+      const half = el.offsetWidth / 2;
+      const x = Math.min(Math.max(label.x, half + EDGE_PX), boxWidth - half - EDGE_PX);
+      const offscreen = label.x < 0 || label.x > boxWidth;
+      el.style.transform = `translate(${x}px, ${label.y}px) translate(-50%, 0)`;
+      el.style.visibility = offscreen || (crowded && el.dataset.active !== "true") ? "hidden" : "visible";
     }
     for (const badge of world.badges()) {
       const el = badgeRefs.current.get(badge.id);
