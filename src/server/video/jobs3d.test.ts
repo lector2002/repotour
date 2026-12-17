@@ -15,7 +15,7 @@ async function flush(): Promise<void> {
   await new Promise((done) => setTimeout(done, 0));
 }
 
-const base: JobInput = { owner: "acme", repo: "widgets", depth: "beginner", voice: true, origin: "http://127.0.0.1:4000" };
+const base: JobInput = { owner: "acme", repo: "widgets", origin: "http://127.0.0.1:4000" };
 
 describe("job map", () => {
   it("joins a second request for the same key", () => {
@@ -28,30 +28,30 @@ describe("job map", () => {
     const second = jobs.start({ ...base });
     expect(second.jobId).toBe(first.jobId);
     expect(calls).toHaveLength(1);
-    expect(jobKey(base)).toBe("acme/widgets/beginner/voice");
+    expect(jobKey(base)).toBe("acme/widgets");
   });
 
   it("runs one render at a time in queue order", async () => {
     const order: string[] = [];
     const gates = new Map<string, ReturnType<typeof deferred>>();
     const jobs = createJobMap(async (input) => {
-      order.push(input.depth);
+      order.push(input.repo);
       const gate = deferred();
-      gates.set(input.depth, gate);
+      gates.set(input.repo, gate);
       return gate.promise;
     });
     const first = jobs.start(base);
-    const second = jobs.start({ ...base, depth: "expert" });
-    expect(order).toEqual(["beginner"]);
-    expect(jobs.get(second.jobId)?.phase).toBe("script");
-    gates.get("beginner")!.resolve({ notice: null });
+    const second = jobs.start({ ...base, repo: "gadgets" });
+    expect(order).toEqual(["widgets"]);
+    expect(jobs.get(second.jobId)?.phase).toBe("scene");
+    gates.get("widgets")!.resolve({ notice: null });
     await flush();
-    expect(order).toEqual(["beginner", "expert"]);
-    gates.get("expert")!.resolve({ notice: "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words." });
+    expect(order).toEqual(["widgets", "gadgets"]);
+    gates.get("gadgets")!.resolve({ notice: null });
     await flush();
     expect(jobs.get(first.jobId)?.phase).toBe("done");
-    expect(jobs.get(second.jobId)?.notice).toContain("subtitles");
-    expect(jobs.get(second.jobId)?.url).toBe("/api/video-file?owner=acme&repo=widgets&depth=expert&voice=1");
+    expect(jobs.get(first.jobId)?.url).toBe("/api/video-file?owner=acme&repo=widgets");
+    expect(jobs.get(second.jobId)?.url).toBe("/api/video-file?owner=acme&repo=gadgets");
   });
 
   it("cancels a running job and skips a queued one", async () => {
@@ -67,7 +67,7 @@ describe("job map", () => {
       return gate.promise;
     });
     const running = jobs.start(base);
-    const queued = jobs.start({ ...base, depth: "developer" });
+    const queued = jobs.start({ ...base, repo: "gadgets" });
     expect(jobs.get(running.jobId)?.phase).toBe("frames");
     expect(jobs.get(running.jobId)?.done).toBe(1);
     expect(jobs.cancel(queued.jobId)).toBe(true);

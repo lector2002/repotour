@@ -2,17 +2,12 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TourSpec } from "@/contracts";
-import { DepthControl } from "@/features/player/DepthControl";
-import type { Depth } from "@/features/player/types";
 import { dialogPhase, progressText, videoFileUrl, type DialogPhase, type RenderPhase, type RepoVideoState } from "./phase";
 
 type Props = {
   open: boolean;
   owner: string;
   repo: string;
-  spec: TourSpec;
-  code: Record<string, string>;
   onClose: () => void;
 };
 
@@ -25,10 +20,7 @@ type JobReply = {
   error?: string;
 };
 
-const DEPTH_WORD: Record<Depth, string> = { beginner: "Beginner", developer: "Developer", expert: "Expert" };
 const POLL_MS = 500;
-const VOICE_NOTICE = "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words.";
-const SCRIPT_NOTICE = "The model was busy, so this video uses a simpler script.";
 
 declare global {
   interface Window {
@@ -38,11 +30,6 @@ declare global {
 
 function publish(state: RepoVideoState): void {
   if (typeof window !== "undefined") window.__repotourVideo = state;
-}
-
-function noticeText(notice: string | null): string | null {
-  if (!notice) return null;
-  return /voice|subtitles/i.test(notice) ? VOICE_NOTICE : SCRIPT_NOTICE;
 }
 
 function CloseIcon() {
@@ -71,11 +58,11 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function postJob(owner: string, repo: string, depth: Depth, voice: boolean, signal: AbortSignal): Promise<string> {
+async function postJob(owner: string, repo: string, signal: AbortSignal): Promise<string> {
   const response = await fetch("/api/video-render", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ owner, repo, depth, voice }),
+    body: JSON.stringify({ owner, repo }),
     signal,
   });
   const body = (await response.json().catch(() => null)) as { jobId?: string; message?: string } | null;
@@ -95,24 +82,13 @@ async function fetchJob(id: string, signal: AbortSignal): Promise<JobReply> {
 
 export function VideoDialog({ open, owner, repo, onClose }: Props) {
   const [phase, setPhase] = useState<DialogPhase>("setup");
-  const [videoDepth, setVideoDepth] = useState<Depth>("beginner");
-  const [voice, setVoice] = useState(true);
-  const [renderPhase, setRenderPhase] = useState<RenderPhase>("script");
+  const [renderPhase, setRenderPhase] = useState<RenderPhase>("scene");
   const [done, setDone] = useState(0);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [depthOpen, setDepthOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const jobRef = useRef<{ id: string; controller: AbortController } | null>(null);
   const runRef = useRef(0);
-
-  useEffect(() => {
-    if (open) {
-      setVideoDepth("beginner");
-      setVoice(true);
-    }
-  }, [open]);
 
   const cancelJob = useCallback((remove: boolean) => {
     const job = jobRef.current;
@@ -127,12 +103,10 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
   const reset = useCallback(() => {
     runRef.current += 1;
     cancelJob(false);
-    setRenderPhase("script");
+    setRenderPhase("scene");
     setDone(0);
     setTotal(0);
     setError(null);
-    setNotice(null);
-    setDepthOpen(false);
     setPhase("setup");
   }, [cancelJob]);
 
@@ -141,15 +115,14 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
     runRef.current += 1;
     const runId = runRef.current;
     setError(null);
-    setNotice(null);
     setDone(0);
     setTotal(0);
-    setRenderPhase("script");
+    setRenderPhase("scene");
     setPhase("preparing");
     const controller = new AbortController();
     publish({ status: "recording", progress: 0, mime: "video/mp4", size: 0, durationMs: 0 });
     try {
-      const jobId = await postJob(owner, repo, videoDepth, voice, controller.signal);
+      const jobId = await postJob(owner, repo, controller.signal);
       if (runId !== runRef.current) return;
       jobRef.current = { id: jobId, controller };
       for (;;) {
@@ -160,7 +133,6 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
         setDone(reply.done);
         setTotal(reply.total);
         setPhase(nextPhase);
-        if (reply.notice) setNotice(reply.notice);
         if (reply.phase === "done") {
           publish({
             status: "done",
@@ -197,7 +169,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
       setPhase("error");
       publish({ status: "error", progress: 0, mime: "video/mp4", size: 0, durationMs: 0, error: message });
     }
-  }, [cancelJob, owner, repo, videoDepth, voice]);
+  }, [cancelJob, owner, repo]);
 
   const cancel = useCallback(() => {
     runRef.current += 1;
@@ -234,12 +206,10 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
 
   const busy = phase === "preparing" || phase === "recording";
   const percent = total > 0 ? Math.min(done / total, 1) : 0;
-  const filename = `repotour-${owner}-${repo}-${videoDepth}.mp4`;
-  const videoUrl = videoFileUrl({ owner, repo, depth: videoDepth, voice });
-  const downloadUrl = videoFileUrl({ owner, repo, depth: videoDepth, voice, download: true });
-  const subtitleUrl = videoFileUrl({ owner, repo, depth: videoDepth, voice, subtitles: true });
+  const filename = `repotour-${owner}-${repo}-simple.mp4`;
+  const videoUrl = videoFileUrl({ owner, repo });
+  const downloadUrl = videoFileUrl({ owner, repo, download: true });
   const text = progressText(renderPhase, done, total);
-  const shownNotice = noticeText(notice);
 
   return (
     <AnimatePresence>
@@ -269,7 +239,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold leading-tight text-text">Make video</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  A 45 to 90 s explainer in a tiny 3D world, with voice and subtitles, written by an open model; rendered on the server.
+                  A silent 30 to 60 s video of the virtual repo: each part lights up as the request moves, with one plain sentence per step.
                 </p>
               </div>
               <button
@@ -285,32 +255,6 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
 
             {phase === "setup" || phase === "preparing" || phase === "error" ? (
               <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 text-sm text-muted">
-                  <span>
-                    Depth: <span className="text-text">{DEPTH_WORD[videoDepth]}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setDepthOpen((value) => !value)}
-                    aria-expanded={depthOpen}
-                    className="flex min-h-6 items-center text-sm font-medium text-accent hover:text-accent-glow"
-                  >
-                    Change
-                  </button>
-                </div>
-                {depthOpen ? <DepthControl depth={videoDepth} onChange={setVideoDepth} /> : null}
-                <label className="flex w-fit items-center gap-2 text-sm text-muted">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={voice}
-                    onChange={(event) => setVoice(event.target.checked)}
-                    className="h-4 w-4 accent-accent"
-                  />
-                  <span>
-                    Voice: <span className="text-text">{voice ? "On" : "Off"}</span>
-                  </span>
-                </label>
                 <button
                   type="button"
                   onClick={render}
@@ -338,16 +282,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
 
             {phase === "done" ? (
               <div className="flex flex-col gap-3">
-                {shownNotice ? <p className="text-sm text-warning">{shownNotice}</p> : null}
-                <video
-                  src={videoUrl}
-                  preload="metadata"
-                  controls
-                  playsInline
-                  className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border"
-                >
-                  <track kind="subtitles" src={subtitleUrl} srcLang="en" label="English" />
-                </video>
+                <video src={videoUrl} preload="metadata" controls playsInline className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border" />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-mono text-sm tabular-nums text-muted">
                     MP4 · {total > 0 ? Math.round((total * 1000) / 30 / 1000) : 0} s

@@ -3,8 +3,7 @@ import { dialogPhase, progressText, videoFileUrl } from "./phase";
 
 describe("dialogPhase", () => {
   it("maps preparing phases to preparing", () => {
-    expect(dialogPhase("script")).toBe("preparing");
-    expect(dialogPhase("voice")).toBe("preparing");
+    expect(dialogPhase("scene")).toBe("preparing");
     expect(dialogPhase("stage")).toBe("preparing");
   });
 
@@ -21,8 +20,7 @@ describe("dialogPhase", () => {
 
 describe("progressText", () => {
   it("uses plain words for each phase", () => {
-    expect(progressText("script", 0, 0)).toBe("Writing the script with Nexus…");
-    expect(progressText("voice", 0, 0)).toBe("Recording the voice…");
+    expect(progressText("scene", 0, 0)).toBe("Drawing the picture…");
     expect(progressText("stage", 0, 0)).toBe("Building the 3D scene…");
     expect(progressText("frames", 812, 2550)).toBe("Drawing frame 812 of 2550");
     expect(progressText("encode", 0, 0)).toBe("Encoding…");
@@ -35,17 +33,9 @@ describe("progressText", () => {
 
 describe("videoFileUrl", () => {
   it("builds the same origin url with optional download", () => {
-    expect(videoFileUrl({ owner: "acme", repo: "widgets", depth: "beginner", voice: true })).toBe(
-      "/api/video-file?owner=acme&repo=widgets&depth=beginner&voice=1",
-    );
-    expect(videoFileUrl({ owner: "acme", repo: "widgets", depth: "expert", voice: false, download: true })).toBe(
-      "/api/video-file?owner=acme&repo=widgets&depth=expert&voice=0&download=1",
-    );
-  });
-
-  it("points at the subtitle file when asked", () => {
-    expect(videoFileUrl({ owner: "acme", repo: "widgets", depth: "beginner", voice: true, subtitles: true })).toBe(
-      "/api/video-file?owner=acme&repo=widgets&depth=beginner&voice=1&kind=vtt",
+    expect(videoFileUrl({ owner: "acme", repo: "widgets" })).toBe("/api/video-file?owner=acme&repo=widgets");
+    expect(videoFileUrl({ owner: "acme", repo: "widgets", download: true })).toBe(
+      "/api/video-file?owner=acme&repo=widgets&download=1",
     );
   });
 });

@@ -257,14 +257,7 @@ export function Player({
 
       <NexusDrawer open={drawer} events={events} onClose={() => setDrawer(false)} />
 
-      <VideoDialog
-        open={video}
-        owner={owner}
-        repo={repo}
-        spec={spec}
-        code={code}
-        onClose={() => setVideo(false)}
-      />
+      <VideoDialog open={video} owner={owner} repo={repo} onClose={() => setVideo(false)} />
     </div>
   );
 }

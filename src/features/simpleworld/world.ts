@@ -16,17 +16,26 @@ const CAMERA_TARGET_Y = 0.5;
 const LANDSCAPE_WIDTH = 15.5;
 const PORTRAIT_WIDTH = 9.5;
 const EASE_SECONDS = 0.12;
+export const WORLD_EASE_SECONDS = EASE_SECONDS;
 const CAM_DIR = new THREE.Vector3(0.1, 0.8, 0.62).normalize();
 
 export type WorldLabel = { id: string; x: number; y: number };
 
 export type SimpleWorldHandle = {
-  show: (stepIndex: number, t: number) => void;
+  show: (stepIndex: number, t: number, camera?: { centerX: number; width: number }) => void;
   resize: (width?: number, height?: number) => void;
   labels: () => WorldLabel[];
   badges: () => WorldLabel[];
   ballPos: () => { x: number; y: number };
+  canvas: () => HTMLCanvasElement;
   dispose: () => void;
+};
+
+export type SimpleWorldOptions = {
+  pixelRatio?: number;
+  preserveDrawingBuffer?: boolean;
+  width?: number;
+  height?: number;
 };
 
 type StationView = {
@@ -143,10 +152,14 @@ function buildFigure(kind: string, color: string): { group: THREE.Group; top: nu
   }
 }
 
-export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene): SimpleWorldHandle {
+export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene, options: SimpleWorldOptions = {}): SimpleWorldHandle {
   const layout = layoutScene(scene);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
+  });
+  renderer.setPixelRatio(options.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(FLOOR_COLOR, 1);
 
@@ -256,6 +269,7 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
   let lastTime = 0;
   let currentStep = 0;
   let currentT = 1;
+  let cameraOverride: { centerX: number; width: number } | null = null;
 
   const idlePalette = new Map<StationView, { main: THREE.Color; accent: THREE.Color }>();
   for (const view of stationViews) {
@@ -295,17 +309,22 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
     }
 
     const frame = cameraFrame(layout, currentStep, baseWidth);
-    const now = performance.now();
-    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
-    lastTime = now;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || camCenterX === null || camWidth === null) {
-      camCenterX = frame.centerX;
-      camWidth = frame.width;
-    } else if (dt > 0) {
-      const k = 1 - Math.exp(-dt / EASE_SECONDS);
-      camCenterX += (frame.centerX - camCenterX) * k;
-      camWidth += (frame.width - camWidth) * k;
+    if (cameraOverride) {
+      camCenterX = cameraOverride.centerX;
+      camWidth = cameraOverride.width;
+    } else {
+      const now = performance.now();
+      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
+      lastTime = now;
+      const reduced = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced || camCenterX === null || camWidth === null) {
+        camCenterX = frame.centerX;
+        camWidth = frame.width;
+      } else if (dt > 0) {
+        const k = 1 - Math.exp(-dt / EASE_SECONDS);
+        camCenterX += (frame.centerX - camCenterX) * k;
+        camWidth += (frame.width - camWidth) * k;
+      }
     }
     const aspect = size.w / size.h;
     const halfWidth = camWidth / 2;
@@ -327,9 +346,10 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
     return { x: (v.x * 0.5 + 0.5) * size.w, y: (-v.y * 0.5 + 0.5) * size.h };
   };
 
-  const show = (stepIndex: number, t: number) => {
+  const show = (stepIndex: number, t: number, camera?: { centerX: number; width: number }) => {
     currentStep = Math.max(0, Math.min(scene.steps.length - 1, Math.floor(stepIndex)));
     currentT = Math.max(0, Math.min(1, t));
+    cameraOverride = camera ?? null;
     apply();
   };
 
@@ -341,7 +361,7 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
     renderer.setSize(w, h, false);
     const aspect = w / h;
     baseWidth = aspect >= 1.3 ? LANDSCAPE_WIDTH : PORTRAIT_WIDTH;
-    apply();
+    if (width === undefined || cameraOverride) apply();
   };
 
   const labels = (): WorldLabel[] => {
@@ -364,6 +384,8 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
 
   const ballPos = () => project(ball.position.clone().add(new THREE.Vector3(0, BALL_RADIUS + 0.15, 0)));
 
+  const canvasEl = () => canvas;
+
   const dispose = () => {
     shaftGeo.dispose();
     headGeo.dispose();
@@ -377,6 +399,6 @@ export function createSimpleWorld(canvas: HTMLCanvasElement, scene: SimpleScene)
     renderer.dispose();
   };
 
-  resize();
-  return { show, resize, labels, badges, ballPos, dispose };
+  resize(options.width, options.height);
+  return { show, resize, labels, badges, ballPos, canvas: canvasEl, dispose };
 }

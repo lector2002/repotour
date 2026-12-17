@@ -1,17 +1,21 @@
-import { StageView } from "@/features/videoworld/StageView";
+import { StageView } from "@/features/videorepo/StageView";
+import { readSimpleScene } from "@/server/simple/scene";
 
-export default async function VideoStagePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ owner: string; repo: string }>;
-  searchParams: Promise<{ depth?: string | string[]; voice?: string | string[] }>;
-}) {
-  const { owner, repo } = await params;
-  const search = await searchParams;
-  const depthParam = Array.isArray(search.depth) ? search.depth[0] : search.depth;
-  const depth = depthParam === "developer" || depthParam === "expert" ? depthParam : "beginner";
-  const voiceParam = Array.isArray(search.voice) ? search.voice[0] : search.voice;
-  const voice = voiceParam !== "0";
-  return <StageView owner={decodeURIComponent(owner)} repo={decodeURIComponent(repo)} depth={depth} voice={voice} />;
+export const dynamic = "force-dynamic";
+
+type Params = Promise<{ owner: string; repo: string }>;
+
+export default async function VideoStagePage({ params }: { params: Params }) {
+  const { owner: rawOwner, repo: rawRepo } = await params;
+  const owner = decodeURIComponent(rawOwner);
+  const repo = decodeURIComponent(rawRepo);
+  const record = await readSimpleScene(owner, repo);
+  if (!record) {
+    return (
+      <main>
+        <p>The stage could not load: no picture yet</p>
+      </main>
+    );
+  }
+  return <StageView record={record} />;
 }

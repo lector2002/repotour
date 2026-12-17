@@ -5,16 +5,16 @@ import { buildSearch, clampStep, readUrlState } from "./urlState";
 
 describe("readUrlState", () => {
   it("reads step, depth, autoplay and voice", () => {
-    expect(readUrlState({ step: "3", depth: "expert", autoplay: "1", voice: "0" })).toEqual({
+    expect(readUrlState({ step: "3", depth: "expert", autoplay: "1", voice: "1" })).toEqual({
       step: 3,
       depth: "expert",
       autoplay: true,
-      voice: false,
+      voice: true,
     });
   });
 
-  it("falls back to developer depth and voice on", () => {
-    expect(readUrlState({})).toEqual({ step: null, depth: "developer", autoplay: false, voice: true });
+  it("falls back to developer depth and voice off", () => {
+    expect(readUrlState({})).toEqual({ step: null, depth: "developer", autoplay: false, voice: false });
   });
 
   it("ignores an unknown depth and a non-positive step", () => {
@@ -22,7 +22,7 @@ describe("readUrlState", () => {
       step: null,
       depth: "developer",
       autoplay: false,
-      voice: true,
+      voice: false,
     });
   });
 
@@ -42,11 +42,11 @@ describe("clampStep", () => {
 
 describe("buildSearch", () => {
   it("omits flags at their default and keeps the step and depth", () => {
-    expect(buildSearch({ step: 2, depth: "beginner", voice: true, autoplay: false })).toBe(
+    expect(buildSearch({ step: 2, depth: "beginner", voice: false, autoplay: false })).toBe(
       "step=2&depth=beginner",
     );
-    expect(buildSearch({ step: 1, depth: "expert", voice: false, autoplay: true })).toBe(
-      "step=1&depth=expert&voice=0&autoplay=1",
+    expect(buildSearch({ step: 1, depth: "expert", voice: true, autoplay: true })).toBe(
+      "step=1&depth=expert&voice=1&autoplay=1",
     );
   });
 });

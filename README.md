@@ -34,7 +34,7 @@ GitHub tarball ──► ingest ──► per-file analysis ──► architectu
 2. **Per-file analysis.** Each file gets a role, one plain sentence, and its most important symbols. These calls are cheap and run 16 at a time with low reasoning effort.
 3. **Architecture, flows, tour.** One hard call groups files into modules and writes the overview, one finds 2 to 4 execution flows, one writes the ordered tour steps that point at file line ranges. A validator repairs bad ranges and module ids before anything is saved. In repos with 150 files or more, a deterministic pass splits any module above 15% of the files by folder, then file-name token, then import clusters, so a big repo never ends with one giant "Other" node (fastapi: largest module 59 of 400 files, was 291).
 4. **Depth.** Each step is retold for Beginner and Expert while Developer is the original text, so the depth slider changes wording, not code.
-5. **Player.** `@xyflow/react` draws the module map with a dagre layout, shiki highlights the code, speech synthesis reads the narration, and the transport, depth control, Ask box and Nexus drawer sit on top. With the voice off, each step plays as a 4 to 11 second beat: the camera moves, the step segment fills and the narration lights up sentence by sentence. At phone width the map, narration, code and Ask stack, with the controls fixed at the bottom.
+5. **Player.** `@xyflow/react` draws the module map with a dagre layout, shiki highlights the code, speech synthesis can read the narration (off by default; turn it on with the Voice button), and the transport, depth control, Ask box and Nexus drawer sit on top. Each step plays as a 4 to 11 second beat: the camera moves, the step segment fills and the narration lights up sentence by sentence. At phone width the map, narration, code and Ask stack, with the controls fixed at the bottom.
 
 ## How it uses Nexus
 
@@ -54,7 +54,7 @@ At build time, RepoTour product code was written by Factory Droid running on Nex
 
 ## Video export
 
-The **Make video** dialog renders the tour on the server into a 45 to 90 second 1920x1080 MP4: a small 3D world (Three.js, fixed camera) where a letter leaves a house and visits one machine per tour step, each with one action, then goes back as a parcel. Headless Chromium draws each frame and ffmpeg encodes it with the Kokoro voice. Labels on screen are 1 to 3 words; the spoken lines also ship as a WebVTT subtitle file that the player can turn on.
+The **Make video** dialog renders the virtual repo on the server into a silent 30 to 60 second 1920x1080 MP4: the same scene and Three.js figures as `/simple`, played step by step with no sound. Each part lights up as the ball moves, one plain sentence per step is drawn at the bottom of the picture, and the opening and closing cards name the repo and the model. Headless Chromium draws each frame and ffmpeg encodes it. There is no audio, no music and no subtitle file; the captions are in the picture.
 
 ## Libraries
 
@@ -76,7 +76,7 @@ Everything in this repository was written from December 15, 2026 on for the Fire
 - Public GitHub repositories only (plus `local/self`); no private repos, no GitLab.
 - About 400 files per repo, 200 KB per file, 60 MB per tarball; the rest is filtered or dropped.
 - The import graph is regex-based: it follows common import forms, not full language resolution, so a few edges are missing or approximate.
-- Narration audio is not included in the exported video.
+- Narration audio is off by default in the player; turn it on with the Voice button or `?voice=1`.
 - Nexus has a rolling usage cap; a large repo can exhaust it, and the app then stops with a reset time instead of saving a partial tour.
 - Split module names come from folders and file names ("Tests: req +1", "Examples & docs: dependencies +3"), not from the model, so they are accurate but plain.
 - The looping preview on the opening screen is a static fixture of RepoTour's own tour, not a live render.
