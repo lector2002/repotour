@@ -139,7 +139,7 @@ function sendPath(ctx: Ctx, from: string, status: number, body: string): void {
   emit(ctx, { at: "send", say: `res.send turns the body into ${body.length} bytes and sets Content-Type and Content-Length.`, code: FIXED.send!.code, changed: ["res.body", "res.headers"] });
   const tag = weakEtag(body);
   ctx.res.headers.ETag = tag;
-  emit(ctx, { at: "etag", say: `res.send asks the app's etag function for a fingerprint of the body: ${tag}.`, code: FIXED.etag!.code, changed: ["res.headers"] });
+  emit(ctx, { at: "etag", say: `res.send asks the app's etag function for a fingerprint of the body: ${tag}.`, code: CODE.etagCall, changed: ["res.headers"] });
   const known = ctx.req.headers["If-None-Match"];
   const ok = status >= 200 && status < 300;
   ctx.req.fresh = ok && known === tag;

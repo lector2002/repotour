@@ -1,6 +1,6 @@
-// Hand-written for the Express mockup: the middleware catalogue, the presets and the plain sentences.
-// Every code place is found in the real files by text search, and the stations that live in the
-// repo take their notes from the analysis (see data.ts). Nothing here is a line number.
+// Hand-written for the Express mockup: the station list, the middleware catalogue, the presets and the plain sentences.
+// Every code place is found in the real files by text search, the stations that live in the repo take
+// their notes from the analysis, and a test checks their order against its flows. Nothing here is a line number.
 import type { LayerKind, PresetId, RequestSpec, StationSpec } from "./types";
 
 const ROUTE_APP = "examples/route-middleware/index.js";
@@ -35,8 +35,8 @@ export const FIXED: Record<string, StationSpec> = {
   },
   etag: {
     id: "etag", label: "ETag", origin: "repo", kind: "stamp",
-    code: { file: "lib/response.js", find: "if ((etag = etagFn(chunk, encoding))) {" },
-    blurb: "Stamps a short fingerprint of the body on the answer.",
+    code: { file: "lib/utils.js", find: "function createETagGenerator (options) {" },
+    blurb: "res.send asks the app's etag function for a short fingerprint of the body.",
   },
   fresh: {
     id: "fresh", label: "req.fresh", origin: "repo", kind: "compare",
@@ -108,6 +108,7 @@ export const CODE = {
   editSend: { file: ROUTE_APP, find: "res.send('Editing user ' + req.user.name);" },
   poweredBy: { file: "lib/application.js", find: "res.setHeader('X-Powered-By', 'Express');" },
   freshCall: { file: "lib/response.js", find: "if (req.fresh) this.status(304);" },
+  etagCall: { file: "lib/response.js", find: "if ((etag = etagFn(chunk, encoding))) {" },
   logerror: { file: "lib/application.js", find: "function logerror(err) {" },
   users: { file: ROUTE_APP, find: "var users = [" },
 } as const;

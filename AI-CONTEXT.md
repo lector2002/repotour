@@ -14,7 +14,7 @@ Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done 
 - Landing > repo input - `src/app/page.tsx`
 - Analysis > live Nexus panel - `src/features/nexus/`, `src/app/api/analyze/route.ts`
 - Tour > player (map, code, narration, depth, ask) - `src/app/tour/[owner]/[repo]/page.tsx`, `src/features/player/`
-- Virtual repo (mockup, Express only, not merged) > 3D world + middleware lab - `src/features/repoworld/` (pure engine `simulate.ts`, hand-written overlay `express.ts`, real stations and code from the cache `data.ts`, live Three.js `world3d.ts` reusing the video props), routes `src/app/world/[owner]/[repo]/` and `/lab`
+- Virtual repo (mockup, Express only, not merged) > 3D world + middleware lab - `src/features/repoworld/` (pure engine `simulate.ts`, hand-written station list and overlay `express.ts`, lines, code and notes looked up in the cache with the stop order tested against the analysis flows `data.ts`, live Three.js `world3d.ts` reusing the video props), routes `src/app/world/[owner]/[repo]/` and `/lab`
 - Tour > video export - `src/features/videoworld/` (plan, timeline, roles, props, world, overlay, Three.js stage), `src/app/video-stage/[owner]/[repo]/` (stage page), `src/server/video/` (Nexus video script, Kokoro voice, render job: capture, ffmpeg), `src/app/api/video-render/`, `src/app/api/video-file/`
 
 ## Key Files

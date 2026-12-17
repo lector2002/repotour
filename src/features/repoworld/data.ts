@@ -1,4 +1,4 @@
-import type { SourceFile, TourSpec } from "@/contracts";
+import type { Flow, SourceFile, TourSpec } from "@/contracts";
 import { CODE, FIXED, LAYERS, SYMBOLS } from "./express";
 import type { CodeFind, Origin, StationKind } from "./types";
 
@@ -26,6 +26,8 @@ export type WorldData = {
   stations: Record<string, StationView>;
   snippets: Record<string, Snippet>;
   flows: FlowView[];
+  // The analysis flow whose file order the repo stations follow (null: none does).
+  orderFlow: string | null;
 };
 
 export const findKey = (find: CodeFind) => `${find.file}#${find.find}`;
@@ -56,6 +58,15 @@ export function noteFor(spec: TourSpec, file: string, symbol: string | undefined
   }
   return null;
 }
+
+// True when the files appear in the flow in this order (other steps may sit between them).
+export function followsFlow(files: string[], flow: Flow): boolean {
+  let at = 0;
+  for (const step of flow.steps) if (step.file === files[at]) at += 1;
+  return at === files.length;
+}
+
+export const REPO_PATH = ["handle", "send", "etag", "fresh"];
 
 export function buildWorldData(spec: TourSpec, sources: SourceFile[]): WorldData {
   const files = new Map(sources.map((file) => [file.path, file.content]));
@@ -89,5 +100,8 @@ export function buildWorldData(spec: TourSpec, sources: SourceFile[]): WorldData
     .filter((flow) => flow.id === "request-dispatch" || flow.id === "conditional-get")
     .map((flow) => ({ title: flow.title, steps: flow.steps.map((step) => ({ file: step.file, module: moduleOf(spec, step.file), note: step.note })) }));
 
-  return { owner: spec.meta.owner, repo: spec.meta.repo, sha: spec.meta.sha, fileCount: spec.meta.fileCount, stations, snippets, flows };
+  const pathFiles = REPO_PATH.map((id) => FIXED[id]!.code!.file);
+  const orderFlow = spec.flows.find((flow) => followsFlow(pathFiles, flow))?.title ?? null;
+
+  return { owner: spec.meta.owner, repo: spec.meta.repo, sha: spec.meta.sha, fileCount: spec.meta.fileCount, stations, snippets, flows, orderFlow };
 }

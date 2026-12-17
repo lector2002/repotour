@@ -115,6 +115,19 @@ export function RepoWorld({ data, mode }: Props) {
     apply();
   };
 
+  const editor =
+    mode === "lab" ? (
+      <ChainEditor
+        chain={history.chain}
+        stations={data.stations}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        onChange={(next) => edit(() => history.set(next))}
+        onUndo={() => edit(history.undo)}
+        onRedo={() => edit(history.redo)}
+      />
+    ) : null;
+
   const shownId = picked ?? tick.at;
   const station = data.stations[kindOfStation(shownId)] ?? data.stations.house!;
   const codeKey = picked ? station.code : tick.code ? findKey(tick.code) : station.code;
@@ -132,8 +145,8 @@ export function RepoWorld({ data, mode }: Props) {
             </h1>
             <p className="mt-1 text-sm leading-relaxed text-muted">
               {mode === "lab"
-                ? "Add, remove or move middleware. The same request runs again at once, so you see what your change did."
-                : "Pick a request and press play. The letter goes in through the app and the router, the answer comes back as a parcel. Click any station to read its real code."}
+                ? "In Express the order of app.use and app.get decides who answers a request. In this lab the list is yours, and the same request runs again after each change."
+                : "A request passes three kinds of code: Express itself, the packages it uses, and the app built on it. Here it travels as a letter through each stop, and the answer comes back as a parcel."}
             </p>
           </div>
           <Legend />
@@ -177,7 +190,7 @@ export function RepoWorld({ data, mode }: Props) {
             {finished || mode === "lab" ? (
               <p className="panel rounded-xl px-4 py-3 text-sm text-muted" data-testid="result">
                 <span className="text-text">Answer: {result.status}</span>
-                {answeredBy ? <> from {answeredBy}</> : null}. {result.ran.length} middleware ran, {result.skipped.length} were skipped.
+                {answeredBy ? <> from {answeredBy}</> : null}. {result.ran.length} middleware ran, {result.skipped.length} {result.skipped.length === 1 ? "was" : "were"} skipped.
                 {mode === "lab" ? (
                   <span className="mt-1 block">
                     With the starting list the answer was {baseline.status}
@@ -186,21 +199,13 @@ export function RepoWorld({ data, mode }: Props) {
                 ) : null}
               </p>
             ) : null}
+            {/* On a phone the list sits right under the world, so an edit and its effect stay on one screen. */}
+            {editor ? <div className="lg:hidden">{editor}</div> : null}
             <CodeCard station={station} snippet={snippet} />
           </div>
 
           <div className="flex min-h-0 flex-col gap-4">
-            {mode === "lab" ? (
-              <ChainEditor
-                chain={history.chain}
-                stations={data.stations}
-                canUndo={history.canUndo}
-                canRedo={history.canRedo}
-                onChange={(next) => edit(() => history.set(next))}
-                onUndo={() => edit(history.undo)}
-                onRedo={() => edit(history.redo)}
-              />
-            ) : null}
+            {editor ? <div className="hidden lg:block">{editor}</div> : null}
             <StatePanel tick={tick} />
             <div className="max-h-[420px] min-h-[240px] lg:flex-1">
               <EventLog ticks={ticks} index={playback.index} onJump={playback.jump} />
@@ -210,8 +215,8 @@ export function RepoWorld({ data, mode }: Props) {
 
         {mode === "world" ? (
           <section className="panel rounded-xl p-4" aria-labelledby="flow-title">
-            <h2 id="flow-title" className="font-display text-base text-text">The order the analysis found</h2>
-            <p className="mt-1 text-sm text-muted">The stations that live in Express come from these two flows of the analysis, with their files in this order.</p>
+            <h2 id="flow-title" className="font-display text-base text-text">Checked against the analysis</h2>
+            <p className="mt-1 text-sm text-muted">{data.orderFlow ? <>The Express stops (app.handle, res.send, the ETag, req.fresh) follow the file order of the flow “{data.orderFlow}”. Their lines, code and notes are looked up in the analysis.</> : <>No analysis flow matches the order of the Express stops.</>}</p>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
               {data.flows.map((flow) => (
                 <ol key={flow.title} className="space-y-1">
@@ -228,7 +233,7 @@ export function RepoWorld({ data, mode }: Props) {
           </section>
         ) : null}
         <p className="pb-2 text-xs text-tertiary">
-          Mockup for Express only. Stations, files, line numbers, code and the notes marked “The analysis says” come from RepoTour's analysis of {data.owner}/{data.repo} at {data.sha.slice(0, 7)}. The middleware behaviour, the presets and the sentences are written by hand for this mockup; the ETag value only has the real shape.
+          Mockup for Express only. Files, line numbers, code, part names and the notes marked “The analysis says” are looked up in RepoTour's analysis of {data.owner}/{data.repo} at {data.sha.slice(0, 7)}, and a test checks the order of the Express stops against its flows. The list of stops, the middleware behaviour, the requests and the sentences are written by hand for this mockup; the ETag value only has the real shape.
         </p>
       </main>
     </div>

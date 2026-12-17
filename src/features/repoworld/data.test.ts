@@ -3,9 +3,19 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SourceFile, TourSpec } from "@/contracts";
 import { CODE, FIXED, LAYERS } from "./express";
-import { buildWorldData, findKey, resolveFind } from "./data";
+import { buildWorldData, findKey, followsFlow, REPO_PATH, resolveFind } from "./data";
 import { DEFAULT_CHAIN, PRESETS } from "./express";
 import { simulate } from "./simulate";
+
+describe("followsFlow", () => {
+  const flow = { id: "f", title: "F", summary: "", steps: ["a", "b", "c", "a"].map((file) => ({ moduleId: "m", file, note: "" })) };
+  it("accepts files in the flow's order with steps between them", () => {
+    expect(followsFlow(["a", "c"], flow)).toBe(true);
+  });
+  it("rejects files in another order", () => {
+    expect(followsFlow(["c", "b"], flow)).toBe(false);
+  });
+});
 
 describe("resolveFind", () => {
   it("returns the 1-based line of the first match with context", () => {
@@ -47,11 +57,19 @@ describe.skipIf(!cached)("the Express world against the real analysis", () => {
     }
   });
 
-  it("takes the notes of app.handle, res.send and req.fresh from the analysis flows", () => {
+  it("keeps the Express stations in the order of the analysis flow for a conditional GET", () => {
+    const data = buildWorldData(spec!, files);
+    expect(data.orderFlow).toBe("Conditional GET with ETag and freshness");
+    const visited = simulate(DEFAULT_CHAIN, "normal").map((tick) => tick.at).filter((at) => REPO_PATH.includes(at));
+    expect([...new Set(visited)]).toEqual(REPO_PATH);
+  });
+
+  it("takes the notes of app.handle, res.send, the ETag and req.fresh from the analysis flows", () => {
     const data = buildWorldData(spec!, files);
     expect(data.stations.handle!.note).toMatch(/app\.handle/);
     expect(data.stations.send!.note).toMatch(/res\.send/);
     expect(data.stations.fresh!.note).toMatch(/req\.fresh/);
+    expect(data.stations.etag!.note).toMatch(/createETagGenerator/);
     expect(data.stations.handle!.module).toBe("Application Core");
   });
 });
