@@ -62,7 +62,7 @@ function along(points: THREE.Vector3[], k: number, hop = 0): THREE.Vector3 {
   return points[points.length - 1]!.clone();
 }
 
-export function buildHouse() {
+function buildHouse() {
   const house = new THREE.Group();
   house.add(at(rbox(2.6, 2.2, 2.6, COLORS.cream, 0.18), 0, 1.1, 0));
   const roofShape = new THREE.Shape();
@@ -110,7 +110,7 @@ function buildOffice() {
   return { office, trimMat, gate };
 }
 
-export function buildLetter(kind: TourPlan["traveller"]) {
+function buildLetter(kind: TourPlan["traveller"]) {
   const letter = new THREE.Group();
   const paperMat = mat(0xffffff);
   const paper = new THREE.Group();
