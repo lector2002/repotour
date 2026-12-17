@@ -7,7 +7,7 @@ function station(id: string, index: number, kind = "worker") {
 }
 
 function step(stationId: string) {
-  return { station: stationId, say: "The ball moves on to the next part.", carrying: "a page request", file: "index.js" };
+  return { station: stationId, say: "The ball moves on to the next part.", carrying: "a page request", file: "index.js", state: [{ name: "Status", value: "200" }] };
 }
 
 function twoStationScene(): SimpleScene {
@@ -182,14 +182,39 @@ describe("cameraFrame", () => {
     }
   });
 
-  it("frames the active station otherwise, never below the base width", () => {
+  it("frames the active station otherwise with room for both neighbours", () => {
     const layout = layoutScene(sixStationScene());
     const mid = cameraFrame(layout, 2, BASE);
     expect(mid.centerX).toBeCloseTo(layout.stations[2]!.x, 5);
-    expect(mid.width).toBe(BASE);
+    expect(mid.width).toBe(3 * GAP);
+    expect(cameraFrame(layout, 2, 40).width).toBe(3 * GAP);
     const narrow = cameraFrame(layout, 0, 40);
     expect(narrow.width).toBe(40);
     const narrowLane = cameraFrame(layout, 6, 40);
     expect(narrowLane.width).toBe(40);
+  });
+
+  it("keeps every middle station either fully inside or fully outside the frame", () => {
+    const scene = sixStationScene();
+    const layout = layoutScene(scene);
+    for (let stepIndex = 1; stepIndex <= 5; stepIndex += 1) {
+      const frame = cameraFrame(layout, stepIndex, BASE);
+      const left = frame.centerX - frame.width / 2;
+      const right = frame.centerX + frame.width / 2;
+      const activeId = scene.steps[stepIndex]!.station;
+      const activeIndex = layout.stations.findIndex((entry) => entry.id === activeId);
+      for (const entry of layout.stations) {
+        const inside = entry.x - 1.5 >= left && entry.x + 1.5 <= right;
+        const outside = entry.x + 0.9 <= left || entry.x - 0.9 >= right;
+        expect(inside || outside, `step ${stepIndex} station ${entry.id}`).toBe(true);
+        if (entry.id === activeId) expect(inside, `step ${stepIndex} active`).toBe(true);
+      }
+      for (const neighbourIndex of [activeIndex - 1, activeIndex + 1]) {
+        const neighbour = layout.stations[neighbourIndex];
+        if (!neighbour) continue;
+        expect(neighbour.x - 1.5, `step ${stepIndex} neighbour ${neighbour.id}`).toBeGreaterThanOrEqual(left);
+        expect(neighbour.x + 1.5, `step ${stepIndex} neighbour ${neighbour.id}`).toBeLessThanOrEqual(right);
+      }
+    }
   });
 });

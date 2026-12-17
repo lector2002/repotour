@@ -1,14 +1,17 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { simpleSceneRecordSchema, simpleSceneReplySchema, simpleSceneSchema, type SimpleSceneRecord, type SimpleSceneReply, type TourSpec } from "@/contracts";
+import { simpleSceneRecordSchema, simpleSceneReplySchema, simpleSceneSchema, type SimpleSceneRecord, type SimpleSceneReply, type SourceFile, type TourSpec } from "@/contracts";
 import { cacheDir } from "@/server/ingest";
-import { latestTourSha, readTour } from "@/server/analyze/store";
+import { latestTourSha, readTour, readTourBundle } from "@/server/analyze/store";
 import { callJson } from "@/server/nexus/client";
+import { outlineFiles, outlineLines } from "@/server/video/script";
 
-const MAX_PROMPT_CHARS = 14000;
+const MAX_PROMPT_CHARS = 18000;
 const MAX_MODULE_FILES = 6;
 const MAX_STATIONS = 6;
 const MAX_STEPS = 7;
+const MAX_STATE_PAIRS = 4;
+const SNIPPET_LINES = 12;
 
 const SYSTEM = [
   "You draw a tiny picture story of one software project for a person who has never written code.",
@@ -28,7 +31,7 @@ const SYSTEM = [
   "- worker: does the main job.",
   "- helper: small tools the other parts borrow.",
   "- storage: holds data, settings or lists.",
-  "- package: an outside library the project uses.",
+  "- package: an outside library the project uses (shown as books).",
   "- answer: builds or sends the answer back.",
   "The first station is the person. The first step is at the person station. Two parts get the same kind only when they do the same kind of job.",
   'ball: 1 to 4 words for the one thing that travels through the picture, like "your page request" or "the text to color".',
@@ -36,6 +39,8 @@ const SYSTEM = [
   'say: one sentence of at most 14 words in the present tense, in everyday words, about what happens at this step, like "Express checks who you are before it shows the page." Never use code names, file names, dots between words, brackets, underscores or camelCase.',
   'carrying: at most 8 words on what the ball holds right now, like "a request for the page /users/1".',
   "file: a file path from the input where this step happens.",
+  "state: 1 to 4 short name and value pairs showing what the request or the answer holds at this step, like Address: /users/1 or Status: 200.",
+  "line: the line number of the definition in that file where this step happens, taken from the outlines.",
   "Use only parts, files and facts from the input. Do not invent features.",
 ].join("\n");
 
@@ -64,8 +69,17 @@ function stepBlock(spec: TourSpec): string {
   return spec.steps.map((step) => `- ${step.title} | ${step.file}`).join("\n");
 }
 
-function compose(spec: TourSpec, fileLimit: number, includeNotes: boolean): string {
-  return [
+function outlineBlock(spec: TourSpec, files: SourceFile[]): string {
+  return outlineFiles(spec, files)
+    .map((file) => {
+      const outline = outlineLines(file);
+      return [`## ${file.path}`, outline.length > 0 ? outline.join("\n") : "(no definitions found)"].join("\n");
+    })
+    .join("\n\n");
+}
+
+function compose(spec: TourSpec, files: SourceFile[], includeOutlines: boolean, fileLimit: number, includeNotes: boolean): string {
+  const sections = [
     "Overview:",
     spec.overview,
     "",
@@ -74,17 +88,22 @@ function compose(spec: TourSpec, fileLimit: number, includeNotes: boolean): stri
     "",
     "Flows:",
     flowBlock(spec, includeNotes),
-    "",
-    "Tour steps:",
-    stepBlock(spec),
-  ].join("\n");
+  ];
+  if (includeOutlines) {
+    sections.push("", "File outlines (line| definition) for the flow modules and tour steps:", outlineBlock(spec, files));
+  }
+  sections.push("", "Tour steps:", stepBlock(spec));
+  return sections.join("\n");
 }
 
-export function buildScenePrompt(spec: TourSpec): { system: string; user: string } {
-  let user = compose(spec, MAX_MODULE_FILES, true);
+export function buildScenePrompt(spec: TourSpec, files: SourceFile[]): { system: string; user: string } {
+  let user = compose(spec, files, true, MAX_MODULE_FILES, true);
+  if (user.length > MAX_PROMPT_CHARS) {
+    user = compose(spec, files, false, MAX_MODULE_FILES, true);
+  }
   for (const limit of [3, 1, 0]) {
     if (user.length <= MAX_PROMPT_CHARS) break;
-    user = compose(spec, limit, true);
+    user = compose(spec, files, false, limit, true);
   }
   if (user.length > MAX_PROMPT_CHARS) {
     const trimmed: TourSpec = {
@@ -95,10 +114,10 @@ export function buildScenePrompt(spec: TourSpec): { system: string; user: string
         steps: flow.steps.map((step) => ({ ...step, note: step.note.slice(0, 240) })),
       })),
     };
-    user = compose(trimmed, 0, true);
+    user = compose(trimmed, files, false, 0, true);
   }
   if (user.length > MAX_PROMPT_CHARS) {
-    user = compose(spec, 0, false);
+    user = compose(spec, files, false, 0, false);
   }
   return { system: SYSTEM, user };
 }
@@ -107,14 +126,41 @@ type RawReply = {
   title?: unknown;
   ball?: unknown;
   stations?: Array<{ id?: unknown; name?: unknown; sentence?: unknown; kind?: unknown; module?: unknown }>;
-  steps?: Array<{ station?: unknown; say?: unknown; carrying?: unknown; file?: unknown; lines?: unknown }>;
+  steps?: Array<{ station?: unknown; say?: unknown; carrying?: unknown; file?: unknown; lines?: unknown; line?: unknown; state?: unknown }>;
 };
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-export function repairScene(reply: unknown, spec: TourSpec): unknown {
+function outlineMap(files: SourceFile[]): Map<string, number[]> {
+  const map = new Map<string, number[]>();
+  for (const file of files) {
+    const lines: number[] = [];
+    for (const entry of outlineLines(file)) {
+      const line = Number(entry.split("|")[0]);
+      if (Number.isInteger(line) && line > 0) lines.push(line);
+    }
+    map.set(file.path, lines);
+  }
+  return map;
+}
+
+function repairedState(value: unknown): Array<{ name: string; value: string }> {
+  if (!Array.isArray(value)) return [];
+  const out: Array<{ name: string; value: string }> = [];
+  for (const item of value) {
+    const pair = (item ?? {}) as { name?: unknown; value?: unknown };
+    const name = asString(pair.name).trim();
+    const valueText = asString(pair.value).trim();
+    if (!name || !valueText) continue;
+    out.push({ name, value: valueText });
+    if (out.length >= MAX_STATE_PAIRS) break;
+  }
+  return out;
+}
+
+export function repairScene(reply: unknown, spec: TourSpec, files: SourceFile[] = []): unknown {
   const raw = (reply ?? {}) as RawReply;
   const stationsIn = Array.isArray(raw.stations) ? raw.stations : [];
   const stepsIn = Array.isArray(raw.steps) ? raw.steps : [];
@@ -127,6 +173,8 @@ export function repairScene(reply: unknown, spec: TourSpec): unknown {
       say: asString(step?.say),
       carrying: asString(step?.carrying),
       file: asString(step?.file),
+      state: repairedState(step?.state),
+      line: typeof step?.line === "number" ? step.line : undefined,
     }));
   steps = dropRepeats(steps).slice(0, MAX_STEPS);
 
@@ -146,19 +194,36 @@ export function repairScene(reply: unknown, spec: TourSpec): unknown {
   for (const step of spec.steps) {
     if (!linesByFile.has(step.file)) linesByFile.set(step.file, [step.lines[0], step.lines[1]]);
   }
+  const outlines = outlineMap(files);
+  const lengthByFile = new Map(files.map((file) => [file.path, Math.max(1, file.content.split("\n").length)]));
 
   const repairedSteps = steps.map((step) => {
     const station = stationById.get(step.station);
     const moduleId = asString(station?.module);
     const module = moduleById.get(moduleId);
     const file = fileSet.has(step.file) ? step.file : (module?.files[0] ?? "");
-    const lines = linesByFile.get(file);
+    const outline = outlines.get(file) ?? [];
+    const fileLength = lengthByFile.get(file);
+    let lines: [number, number] | undefined;
+    let line: number | undefined;
+    if (step.line !== undefined && fileLength !== undefined && outline.includes(step.line)) {
+      line = step.line;
+      lines = [line, Math.min(line + SNIPPET_LINES - 1, fileLength)];
+    } else if (linesByFile.has(file)) {
+      const tourLines = linesByFile.get(file)!;
+      lines = [tourLines[0], tourLines[1]];
+    } else if (outline.length > 0 && fileLength !== undefined) {
+      line = outline[0]!;
+      lines = [line, Math.min(line + SNIPPET_LINES - 1, fileLength)];
+    }
     return {
       station: step.station,
       say: step.say,
       carrying: step.carrying,
       file,
-      ...(lines ? { lines: [lines[0], lines[1]] as [number, number] } : {}),
+      state: step.state,
+      ...(line !== undefined ? { line } : {}),
+      ...(lines ? { lines } : {}),
     };
   });
 
@@ -201,12 +266,14 @@ export async function generateSimpleScene(owner: string, repo: string): Promise<
   if (!sha) throw new NoTourError(`No tour found for ${owner}/${repo}. Analyze the repo first.`);
   const spec = await readTour(owner, repo, sha);
   if (!spec) throw new NoTourError(`The cached tour for ${owner}/${repo} could not be read.`);
+  const bundle = await readTourBundle(owner, repo, sha);
+  const files = bundle?.files ?? [];
 
   let model = "";
   let provider: string | undefined;
   let ms = 0;
   let attempts = 0;
-  const prompt = buildScenePrompt(spec);
+  const prompt = buildScenePrompt(spec, files);
 
   const ask = async (user: string): Promise<SimpleSceneReply> => {
     attempts += 1;
@@ -231,11 +298,11 @@ export async function generateSimpleScene(owner: string, repo: string): Promise<
   };
 
   let reply = await ask(prompt.user);
-  let parsed = simpleSceneSchema.safeParse(repairScene(reply, spec));
+  let parsed = simpleSceneSchema.safeParse(repairScene(reply, spec, files));
   if (!parsed.success) {
     const problems = parsed.error.issues.slice(0, 6).map((issue) => issue.message).join("; ");
     reply = await ask(`${prompt.user}\n\nThe previous answer broke these rules: ${problems}`);
-    parsed = simpleSceneSchema.safeParse(repairScene(reply, spec));
+    parsed = simpleSceneSchema.safeParse(repairScene(reply, spec, files));
   }
   if (!parsed.success) {
     const detail = parsed.error.issues.slice(0, 4).map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`).join("; ");
@@ -243,7 +310,7 @@ export async function generateSimpleScene(owner: string, repo: string): Promise<
   }
 
   const record: SimpleSceneRecord = {
-    version: 2,
+    version: 3,
     owner,
     repo,
     sha,

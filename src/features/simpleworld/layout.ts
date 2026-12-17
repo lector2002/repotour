@@ -157,7 +157,7 @@ export function cameraFrame(layout: SceneLayout, stepIndex: number, baseWidth: n
   }
   const activeId = activeStationId(layout, stepIndex);
   const active = layout.stations.find((station) => station.id === activeId);
-  return { centerX: active?.x ?? 0, width: baseWidth };
+  return { centerX: active?.x ?? 0, width: 3 * GAP };
 }
 
 function activeStationId(layout: SceneLayout, stepIndex: number): string | null {

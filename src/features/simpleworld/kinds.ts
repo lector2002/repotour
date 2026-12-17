@@ -17,7 +17,7 @@ const KINDS: Record<string, KindLook> = {
   worker: { kind: "worker", word: "Worker", color: "#8fcfc4", figure: "worker" },
   helper: { kind: "helper", word: "Toolbox", color: "#b9add9", figure: "helper" },
   storage: { kind: "storage", word: "Storage", color: "#9db4c8", figure: "storage" },
-  package: { kind: "package", word: "Package", color: "#d4a373", figure: "package" },
+  package: { kind: "package", word: "Library", color: "#d4a373", figure: "package" },
   answer: { kind: "answer", word: "Answer", color: "#c5d86d", figure: "answer" },
 };
 
@@ -30,28 +30,28 @@ export function kindLook(kind: string): KindLook {
 export function kindIconPath(figure: KindFigure): string[] {
   switch (figure) {
     case "person":
-      return ["M8 3a1.8 1.8 0 1 0 0 3.6A1.8 1.8 0 0 0 8 3", "M4.2 14c.5-3 1.9-4.6 3.8-4.6s3.3 1.6 3.8 4.6"];
+      return ["M8 1.9a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4", "M2 14c.6-3.6 2.7-5.2 6-5.2s5 1.6 5.6 5.2"];
     case "entry":
-      return ["M4 14V2.8h8V14", "M8 8.4h.01"];
+      return ["M2 14V2h12v12", "M10.4 8h.01"];
     case "router":
-      return ["M8 2v12", "M8 5.6h4.6v1.4l2 1.8-2 1.8V9.2H8", "M8 10.8H3.4v1.4l-2 1.8 2 1.8v-1.4H8"];
+      return ["M8 1V15", "M8 2.4h4.6L15 4.7 12.6 7H8z", "M8 8.6H3.4L1 10.9l2.4 2.3H8z"];
     case "checker":
-      return ["M8 1.8 13.4 4v4.2c0 3-2.3 5-5.4 6-3.1-1-5.4-3-5.4-6V4L8 1.8", "M5.8 8.2l1.6 1.6 3-3.2"];
+      return ["M8 1.8 14 4v4.2c0 3-2.6 5-6 6-3.4-1-6-3-6-6V4L8 1.8", "M5.8 8.2l1.6 1.6 3-3.2"];
     case "worker":
       return [
-        "M6.3 2.2h3.4v1.6h-3.4zM10.9 3.1l1.7 1.7-1.1 1.1-1.7-1.7zM12.2 6.3h1.6v3.4h-1.6zM11.5 10.1l1.1 1.1-1.7 1.7-1.1-1.1zM6.3 12.2h3.4v1.6H6.3zM3.4 11.2l1.7-1.7 1.1 1.1-1.7 1.7zM2.2 6.3h1.6v3.4H2.2zM3.4 3.4l1.7 1.7 1.1-1.1-1.7-1.7z",
-        "M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6",
-        "M8 7.3a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4",
+        "M14.8 9.2L12.4 9.2L12.4 6.8L14.8 6.8Z M10.4 14.4L9.2 12.4L11.2 11.3L12.4 13.3Z M3.6 13.3L4.8 11.3L6.8 12.4L5.6 14.4Z M1.3 6.8L3.6 6.8L3.6 9.2L1.3 9.2Z M5.6 1.6L6.8 3.6L4.8 4.7L3.6 2.7Z M12.4 2.7L11.2 4.7L9.2 3.6L10.4 1.6Z",
+        "M8 3.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2",
+        "M8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6",
       ];
     case "helper":
-      return ["M10.2 2.2a3.4 3.4 0 0 0-4.6 4.2L2.2 9.8a1.5 1.5 0 0 0 2.1 2.1l3.4-3.4a3.4 3.4 0 0 0 4.2-4.6l-2 2-1.8-1.8 2-1.9z"];
+      return ["M14 2a2.8 2.8 0 0 0-3.6 3.8L2 12.4l1.6 1.6 7.6-7.6a2.8 2.8 0 0 0 3.8-3.6l-2 2-1.6-1.6 2-2z"];
     case "storage":
-      return ["M3 4h10v2.6H3V4", "M3 7.4h10V10H3V7.4", "M3 10.8h10v2.6H3v-2.6"];
+      return ["M2 2H14V5H2z", "M2 6.5H14V9.5H2z", "M2 11H14V14H2z"];
     case "package":
-      return ["M5.6 2.4h4.8v1.8a1 1 0 0 1-1 1h-1.2a1 1 0 0 0-2 0H5.6v1.4H2.6v6.8h10.8V6.6H11V4.8h-1a1 1 0 0 0-2 0H6.8V3.6a1.2 1.2 0 0 1 1.2-1.2"];
+      return ["M2 5h3.2a2.2 2.2 0 1 1 4.4 0H12v3a2 2 0 1 1 0 4V14H2z"];
     case "answer":
-      return ["M2.6 4.4h10.8v7.2H2.6V4.4", "M2.6 4.6 8 9l5.4-4.4"];
+      return ["M2 14V2h12v12z", "M2 2.2 8 8.6l6-6.4"];
     default:
-      return ["M3.4 3.4h9.2v9.2H3.4V3.4"];
+      return ["M1 1h14v14H1z"];
   }
 }

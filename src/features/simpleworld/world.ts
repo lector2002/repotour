@@ -124,9 +124,11 @@ function buildFigure(kind: string, color: string): { group: THREE.Group; top: nu
       return { group, top: 1.4, main, accent };
     }
     case "package": {
-      group.add(mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), main, 0, 0.65, 0));
-      group.add(mesh(new THREE.BoxGeometry(1.34, 0.28, 1.34), accent, 0, 0.65, 0));
-      return { group, top: 1.3, main, accent };
+      group.add(mesh(new THREE.BoxGeometry(1.2, 0.45, 1.2), main, 0, 0.225, 0));
+      const tabGeometry = new THREE.CylinderGeometry(0.28, 0.28, 0.45, 24);
+      group.add(mesh(tabGeometry, accent, 0, 0.225, -0.6));
+      group.add(mesh(tabGeometry, accent, 0.6, 0.225, 0));
+      return { group, top: 0.6, main, accent };
     }
     case "answer": {
       group.add(mesh(new THREE.BoxGeometry(1.4, 0.8, 1.0), main, 0, 0.4, 0));

@@ -47,4 +47,17 @@ describe("kindLook", () => {
       for (const path of paths) expect(path.trim().length, kind).toBeGreaterThan(0);
     }
   });
+
+  it("calls package Library", () => {
+    expect(kindLook("package").word).toBe("Library");
+  });
+
+  it("draws every icon across the full box", () => {
+    for (const kind of SIMPLE_KINDS) {
+      const paths = kindIconPath(kindLook(kind).figure);
+      const nums = paths.flatMap((path) => [...path.matchAll(/-?\d*\.?\d+/g)].map((match) => Number(match[0])));
+      expect(Math.min(...nums), `${kind} low`).toBeLessThanOrEqual(2);
+      expect(Math.max(...nums), `${kind} high`).toBeGreaterThanOrEqual(14);
+    }
+  });
 });

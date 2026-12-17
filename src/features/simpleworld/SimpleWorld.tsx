@@ -8,16 +8,16 @@ import { ballLabel } from "./layout";
 import { kindIconPath, kindLook } from "./kinds";
 import { createSimpleWorld, type SimpleWorldHandle } from "./world";
 
-type Snippet = { file: string; start: number; lines: string[]; from: string };
+type Snippet = { file: string; start: number; lines: string[] };
 
 type Props = {
   record: SimpleSceneRecord;
   snippets: Record<string, Snippet>;
-  labLink?: string;
 };
 
 const STEP_MS = 4000;
 const TRAVEL_MS = 1200;
+const CROWDED_PX = 96;
 
 function Icon({ d }: { d: string }) {
   return (
@@ -50,7 +50,7 @@ function ControlButton({
 
 function KindIcon({ paths, className }: { paths: string[]; className?: string }) {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
       {paths.map((d) => (
         <path key={d} d={d} />
       ))}
@@ -58,7 +58,7 @@ function KindIcon({ paths, className }: { paths: string[]; className?: string })
   );
 }
 
-export function SimpleWorld({ record, snippets, labLink }: Props) {
+export function SimpleWorld({ record, snippets }: Props) {
   const { scene } = record;
   const steps = scene.steps;
   const lastIndex = steps.length - 1;
@@ -83,16 +83,19 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
     if (!world) return;
     const current = liveRef.current;
     world.show(current.index, current.t);
-    for (const label of world.labels()) {
+    const labels = world.labels();
+    const xs = labels.map((label) => label.x).sort((a, b) => a - b);
+    const crowded = xs.some((x, i) => i > 0 && x - xs[i - 1]! < CROWDED_PX);
+    for (const label of labels) {
       const el = labelRefs.current.get(label.id);
       if (!el) continue;
       el.style.transform = `translate(${label.x}px, ${label.y}px) translate(-50%, 0)`;
-      el.style.visibility = "visible";
+      el.style.visibility = crowded && el.dataset.active !== "true" ? "hidden" : "visible";
     }
     for (const badge of world.badges()) {
       const el = badgeRefs.current.get(badge.id);
       if (!el) continue;
-      el.style.transform = `translate(${badge.x}px, ${badge.y}px) translate(-50%, -50%)`;
+      el.style.transform = `translate(${badge.x}px, ${badge.y}px) translate(-50%, -50%)${crowded ? " scale(0.75)" : ""}`;
       el.style.visibility = "visible";
     }
     const pill = ballPillRef.current;
@@ -258,7 +261,7 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
           const look = kindLook(kind);
           return (
             <li key={kind} className="flex items-center gap-1.5">
-              <KindIcon paths={kindIconPath(look.figure)} className="h-3.5 w-3.5" />
+              <KindIcon paths={kindIconPath(look.figure)} className="h-[18px] w-[18px]" />
               {look.word}
             </li>
           );
@@ -277,28 +280,36 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
                 if (el) badgeRefs.current.set(entry.id, el);
                 else badgeRefs.current.delete(entry.id);
               }}
-              className="pointer-events-none absolute left-0 top-0 flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
+              className="pointer-events-none absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.15)] sm:h-11 sm:w-11"
               style={{ visibility: "hidden", color: active ? look.color : "#8b8578" }}
             >
-              <KindIcon paths={kindIconPath(look.figure)} className="h-4 w-4" />
+              <KindIcon paths={kindIconPath(look.figure)} className="h-6 w-6 sm:h-7 sm:w-7" />
             </span>
           );
         })}
         {scene.stations.map((entry) => {
           const active = entry.id === step.station;
+          const look = kindLook(entry.kind);
+          const sublabel = entry.kind === "person" && entry.name === "You" ? null : look.word;
           return (
             <span
               key={entry.id}
+              data-active={active}
               ref={(el) => {
                 if (el) labelRefs.current.set(entry.id, el);
                 else labelRefs.current.delete(entry.id);
               }}
-              className={`pointer-events-none absolute left-0 top-0 whitespace-nowrap text-sm ${
-                active ? "rounded-full bg-white px-3 py-1 font-semibold text-[#1f2937] shadow-[0_2px_8px_rgba(0,0,0,0.12)]" : "px-1 py-1 text-[#8b8578]"
+              className={`pointer-events-none absolute left-0 top-0 whitespace-nowrap text-center text-sm ${
+                active ? "rounded-xl bg-white px-3 py-1 font-semibold text-[#1f2937] shadow-[0_2px_8px_rgba(0,0,0,0.12)]" : "px-1 py-1 text-[#8b8578]"
               }`}
               style={{ visibility: "hidden" }}
             >
-              {entry.name}
+              <span className="block leading-tight">{entry.name}</span>
+              {sublabel ? (
+                <span className="block text-xs font-normal leading-tight" style={{ color: active ? look.color : undefined }}>
+                  {sublabel}
+                </span>
+              ) : null}
             </span>
           );
         })}
@@ -355,19 +366,27 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
 
       {detailsOpen ? (
         <section className="mt-2 space-y-4 rounded-xl bg-surface p-5 shadow-[inset_0_0_0_1px_var(--color-border)]">
-          <p className="text-base text-text">
-            The ball now carries: <span className="text-muted">{step.carrying}</span>
-          </p>
+          <div>
+            <h2 className="font-display text-lg text-text">What the request holds now</h2>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {step.state.map((pair) => (
+                <div key={`${pair.name}-${pair.value}`} className="contents">
+                  <dt className="text-muted">{pair.name}</dt>
+                  <dd className="font-mono text-text">{pair.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
           {station ? (
             <div>
               <h2 className="font-display text-lg text-text">{station.name}</h2>
+              {kindLook(station.kind).word !== station.name ? <p className="text-xs text-muted">{kindLook(station.kind).word}</p> : null}
               <p className="mt-1 text-sm text-muted">{station.sentence}</p>
             </div>
           ) : null}
           <div>
-            {snippet ? <p className="mb-1 text-sm text-muted">From the tour step &quot;{snippet.from}&quot;</p> : null}
             <p className="font-mono text-xs text-muted">
-              {snippet ? `${snippet.file}:${snippet.start}–${snippet.start + snippet.lines.length - 1}` : step.file}
+              {snippet ? `${snippet.file}, lines ${snippet.start} to ${snippet.start + snippet.lines.length - 1}` : step.file}
             </p>
             {snippet && snippet.lines.length > 0 ? (
               <pre className="mt-2 overflow-x-auto rounded-lg bg-bg p-3 font-mono text-xs leading-relaxed text-text">
@@ -376,18 +395,8 @@ export function SimpleWorld({ record, snippets, labLink }: Props) {
             ) : null}
           </div>
           <p className="text-sm text-muted">
-            Made by {record.model} ({record.provider ?? "Nexus"}) in {seconds} s
+            Made by {record.model} in {seconds} s
           </p>
-          {labLink ? (
-            <div className="flex flex-wrap gap-4 text-sm">
-              <Link href={labLink} className="text-accent hover:underline">
-                Open the middleware lab
-              </Link>
-              <Link href={`/world/${record.owner}/${record.repo}`} className="text-accent hover:underline">
-                See the detailed version
-              </Link>
-            </div>
-          ) : null}
         </section>
       ) : null}
     </main>

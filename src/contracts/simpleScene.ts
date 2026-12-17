@@ -52,6 +52,11 @@ export const simpleStationSchema = z.object({
   module: z.string(),
 });
 
+export const simpleStatePairSchema = z.object({
+  name: plainWords(1, 3, "State name"),
+  value: plainWords(1, 8, "State value"),
+});
+
 export const simpleStepSchema = z.object({
   station: z.string(),
   say: plainSentence(14),
@@ -59,15 +64,22 @@ export const simpleStepSchema = z.object({
   file: z.string(),
 });
 
+export const simpleStepReplySchema = simpleStepSchema.extend({
+  state: z.array(simpleStatePairSchema).max(6),
+  line: z.number().int().positive().optional(),
+});
+
 export const simpleStepStrictSchema = simpleStepSchema.extend({
+  state: z.array(simpleStatePairSchema).min(1).max(4),
   lines: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional(),
+  line: z.number().int().positive().optional(),
 });
 
 export const simpleSceneReplySchema = z.object({
   title: plainWords(1, 8, "Title"),
   ball: plainWords(1, 4, "Ball"),
   stations: z.array(simpleStationSchema).min(1).max(8),
-  steps: z.array(simpleStepSchema).min(3).max(9),
+  steps: z.array(simpleStepReplySchema).min(3).max(9),
 });
 
 export const simpleSceneSchema = z
@@ -103,7 +115,7 @@ export const simpleSceneSchema = z
   });
 
 export const simpleSceneRecordSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   owner: z.string(),
   repo: z.string(),
   sha: z.string(),
@@ -116,6 +128,7 @@ export const simpleSceneRecordSchema = z.object({
 });
 
 export type SimpleStation = z.infer<typeof simpleStationSchema>;
+export type SimpleStatePair = z.infer<typeof simpleStatePairSchema>;
 export type SimpleStep = z.infer<typeof simpleStepSchema>;
 export type SimpleSceneReply = z.infer<typeof simpleSceneReplySchema>;
 export type SimpleScene = z.infer<typeof simpleSceneSchema>;

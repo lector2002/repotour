@@ -12,11 +12,11 @@ function makeScene(): SimpleScene {
     ball: "your page request",
     stations: [station("you", "You", "person"), station("route-list", "Route list", "router"), station("answer", "Page builder", "answer")],
     steps: [
-      { station: "you", say: "You ask the server for a page.", carrying: "a page request", file: "index.js" },
-      { station: "route-list", say: "The route list picks where it goes.", carrying: "a matching route", file: "lib/express.js" },
-      { station: "answer", say: "The answer goes back out the door.", carrying: "the finished page", file: "lib/express.js" },
-      { station: "route-list", say: "The list checks one more rule.", carrying: "a checked route", file: "lib/express.js" },
-      { station: "you", say: "The page reaches you at last.", carrying: "your finished page", file: "index.js" },
+      { station: "you", say: "You ask the server for a page.", carrying: "a page request", file: "index.js", state: [{ name: "Address", value: "/users/1" }] },
+      { station: "route-list", say: "The route list picks where it goes.", carrying: "a matching route", file: "lib/express.js", state: [{ name: "Address", value: "/users/1" }] },
+      { station: "answer", say: "The answer goes back out the door.", carrying: "the finished page", file: "lib/express.js", state: [{ name: "Status", value: "200" }] },
+      { station: "route-list", say: "The list checks one more rule.", carrying: "a checked route", file: "lib/express.js", state: [{ name: "Status", value: "200" }] },
+      { station: "you", say: "The page reaches you at last.", carrying: "your finished page", file: "index.js", state: [{ name: "Status", value: "200" }] },
     ],
   };
 }
@@ -63,6 +63,7 @@ describe("simpleSceneSchema", () => {
       say: "The ball moves on to the next part.",
       carrying: "a page request",
       file: "index.js",
+      state: [{ name: "Status", value: "200" }],
     }));
     expect(simpleSceneSchema.safeParse(eight).success).toBe(false);
   });
@@ -135,10 +136,10 @@ describe("simpleSceneSchema", () => {
     }
   });
 
-  it("uses record version 2 and rejects version 1", () => {
+  it("uses record version 3 and rejects version 2", () => {
     const base = makeScene();
     const record = {
-      version: 2,
+      version: 3,
       owner: "expressjs",
       repo: "express",
       sha: "abc",
@@ -149,6 +150,28 @@ describe("simpleSceneSchema", () => {
       generatedAt: 0,
     };
     expect(simpleSceneRecordSchema.safeParse(record).success).toBe(true);
-    expect(simpleSceneRecordSchema.safeParse({ ...record, version: 1 }).success).toBe(false);
+    expect(simpleSceneRecordSchema.safeParse({ ...record, version: 2 }).success).toBe(false);
+  });
+
+  it("checks state pair limits", () => {
+    const empty = makeScene();
+    empty.steps[0]!.state = [];
+    expect(simpleSceneSchema.safeParse(empty).success).toBe(false);
+    const four = makeScene();
+    four.steps[0]!.state = Array.from({ length: 4 }, (_, index) => ({ name: `Field ${index + 1}`, value: "some value" }));
+    expect(simpleSceneSchema.safeParse(four).success).toBe(true);
+    const five = makeScene();
+    five.steps[0]!.state = Array.from({ length: 5 }, (_, index) => ({ name: `Field ${index + 1}`, value: "some value" }));
+    expect(simpleSceneSchema.safeParse(five).success).toBe(false);
+    const longName = makeScene();
+    longName.steps[0]!.state = [{ name: "One two three four", value: "200" }];
+    expect(simpleSceneSchema.safeParse(longName).success).toBe(false);
+    const longValue = makeScene();
+    longValue.steps[0]!.state = [{ name: "Status", value: "one two three four five six seven eight nine" }];
+    expect(simpleSceneSchema.safeParse(longValue).success).toBe(false);
+    const replyEmpty = { ...makeScene(), steps: makeScene().steps.map((step) => ({ ...step, state: [] })) };
+    expect(simpleSceneReplySchema.safeParse(replyEmpty).success).toBe(true);
+    const replySeven = { ...makeScene(), steps: makeScene().steps.map((step) => ({ ...step, state: Array.from({ length: 7 }, (_, index) => ({ name: `Field ${index + 1}`, value: "200" })) })) };
+    expect(simpleSceneReplySchema.safeParse(replySeven).success).toBe(false);
   });
 });
