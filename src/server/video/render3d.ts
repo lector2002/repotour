@@ -22,7 +22,6 @@ export type RenderInput = {
 
 export type RenderResult = {
   path: string;
-  notice: string | null;
   durationMs: number;
   generatedAt: number;
 };
@@ -62,7 +61,7 @@ export async function renderVideo(input: RenderInput): Promise<RenderResult> {
   const output = videoOutputPath(owner, repo, record.sha, record.generatedAt);
   if (await exists(output)) {
     progress({ phase: "done" });
-    return { path: output, notice: null, durationMs: 0, generatedAt: record.generatedAt };
+    return { path: output, durationMs: 0, generatedAt: record.generatedAt };
   }
 
   progress({ phase: "stage" });
@@ -80,7 +79,7 @@ export async function renderVideo(input: RenderInput): Promise<RenderResult> {
       onEncode: () => progress({ phase: "encode" }),
     });
     progress({ phase: "done" });
-    return { path: output, notice: null, durationMs: context.stage.totalMs, generatedAt: record.generatedAt };
+    return { path: output, durationMs: context.stage.totalMs, generatedAt: record.generatedAt };
   } catch (error) {
     if (started) {
       await rm(output, { force: true }).catch(() => undefined);

@@ -6,7 +6,6 @@ export type JobStatus = {
   phase: JobPhase;
   done: number;
   total: number;
-  notice?: string;
   url?: string;
   error?: string;
 };
@@ -42,7 +41,7 @@ export type JobRunner = (
   input: JobInput,
   signal: AbortSignal,
   onProgress: (event: ProgressLike) => void,
-) => Promise<{ notice: string | null }>;
+) => Promise<unknown>;
 
 export function createJobMap(run: JobRunner) {
   const jobs = new Map<string, Job>();
@@ -88,14 +87,13 @@ export function createJobMap(run: JobRunner) {
       notify(next);
     };
     run(next.input, next.controller.signal, onProgress)
-      .then((result) => {
+      .then(() => {
         if (next.controller.signal.aborted) return;
         finish(next, {
           phase: "done",
           done: next.status.done,
           total: next.status.total,
           url: jobVideoUrl(next.input),
-          ...(result.notice ? { notice: result.notice } : {}),
         });
       })
       .catch((error: unknown) => {

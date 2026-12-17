@@ -15,7 +15,6 @@ type JobReply = {
   phase: RenderPhase;
   done: number;
   total: number;
-  notice?: string;
   url?: string;
   error?: string;
 };
@@ -85,6 +84,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
   const [renderPhase, setRenderPhase] = useState<RenderPhase>("scene");
   const [done, setDone] = useState(0);
   const [total, setTotal] = useState(0);
+  const [metaSeconds, setMetaSeconds] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const jobRef = useRef<{ id: string; controller: AbortController } | null>(null);
@@ -106,6 +106,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
     setRenderPhase("scene");
     setDone(0);
     setTotal(0);
+    setMetaSeconds(null);
     setError(null);
     setPhase("setup");
   }, [cancelJob]);
@@ -117,6 +118,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
     setError(null);
     setDone(0);
     setTotal(0);
+    setMetaSeconds(null);
     setRenderPhase("scene");
     setPhase("preparing");
     const controller = new AbortController();
@@ -206,6 +208,7 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
 
   const busy = phase === "preparing" || phase === "recording";
   const percent = total > 0 ? Math.min(done / total, 1) : 0;
+  const seconds = total > 0 ? Math.round((total * 1000) / 30 / 1000) : metaSeconds ?? 0;
   const filename = `repotour-${owner}-${repo}-simple.mp4`;
   const videoUrl = videoFileUrl({ owner, repo });
   const downloadUrl = videoFileUrl({ owner, repo, download: true });
@@ -282,11 +285,22 @@ export function VideoDialog({ open, owner, repo, onClose }: Props) {
 
             {phase === "done" ? (
               <div className="flex flex-col gap-3">
-                <video src={videoUrl} preload="metadata" controls playsInline className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border" />
+                <video
+                  src={videoUrl}
+                  preload="metadata"
+                  controls
+                  playsInline
+                  onLoadedMetadata={(event) => {
+                    const duration = event.currentTarget.duration;
+                    if (total > 0 || !Number.isFinite(duration)) return;
+                    const whole = Math.round(duration);
+                    setMetaSeconds(whole);
+                    publish({ status: "done", progress: 1, mime: "video/mp4", size: 0, durationMs: whole * 1000 });
+                  }}
+                  className="aspect-video w-full rounded-xl bg-surface ring-1 ring-border"
+                />
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="font-mono text-sm tabular-nums text-muted">
-                    MP4 · {total > 0 ? Math.round((total * 1000) / 30 / 1000) : 0} s
-                  </p>
+                  <p className="font-mono text-sm tabular-nums text-muted">MP4 · {seconds} s</p>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"

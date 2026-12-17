@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createJobMap, jobKey, type JobInput, type ProgressLike } from "./jobs3d";
 
 function deferred() {
-  let resolve!: (value: { notice: string | null }) => void;
+  let resolve!: (value: unknown) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<{ notice: string | null }>((done, fail) => {
+  const promise = new Promise<unknown>((done, fail) => {
     resolve = done;
     reject = fail;
   });
@@ -22,7 +22,6 @@ describe("job map", () => {
     const calls: JobInput[] = [];
     const jobs = createJobMap(async (input) => {
       calls.push(input);
-      return { notice: null };
     });
     const first = jobs.start(base);
     const second = jobs.start({ ...base });
@@ -44,10 +43,10 @@ describe("job map", () => {
     const second = jobs.start({ ...base, repo: "gadgets" });
     expect(order).toEqual(["widgets"]);
     expect(jobs.get(second.jobId)?.phase).toBe("scene");
-    gates.get("widgets")!.resolve({ notice: null });
+    gates.get("widgets")!.resolve(undefined);
     await flush();
     expect(order).toEqual(["widgets", "gadgets"]);
-    gates.get("gadgets")!.resolve({ notice: null });
+    gates.get("gadgets")!.resolve(undefined);
     await flush();
     expect(jobs.get(first.jobId)?.phase).toBe("done");
     expect(jobs.get(first.jobId)?.url).toBe("/api/video-file?owner=acme&repo=widgets");
