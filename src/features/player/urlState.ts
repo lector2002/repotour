@@ -23,7 +23,7 @@ export function readUrlState(params: SearchParams): PlayerUrlState {
     step: Number.isFinite(parsed) && parsed > 0 ? parsed : null,
     depth,
     autoplay: single(params.autoplay) === "1",
-    voice: single(params.voice) !== "0",
+    voice: single(params.voice) === "1",
   };
 }
 
@@ -36,7 +36,7 @@ export function buildSearch(state: { step: number; depth: Depth; voice: boolean;
   const params = new URLSearchParams();
   params.set("step", String(state.step));
   params.set("depth", state.depth);
-  if (!state.voice) params.set("voice", "0");
+  if (state.voice) params.set("voice", "1");
   if (state.autoplay) params.set("autoplay", "1");
   return params.toString();
 }

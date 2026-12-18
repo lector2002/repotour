@@ -1,18 +1,18 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:4000";
 const [mode = "sheet", owner = "expressjs", repo = "express", arg = ""] = process.argv.slice(2);
-const OUT = join("output", "video", "world", `${owner}__${repo}`);
+const OUT = join("output", "video", "stage", `${owner}__${repo}`);
 const GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
-await page.goto(`${BASE}/video-stage/${owner}/${repo}?depth=beginner&voice=1`, { waitUntil: "domcontentloaded" });
+await page.goto(`${BASE}/video-stage/${owner}/${repo}`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.__stage?.ready === true, null, { timeout: 240_000 });
 const stage = await page.evaluate(() => ({ totalMs: window.__stage.totalMs, scenes: window.__stage.scenes }));
 await mkdir(OUT, { recursive: true });
@@ -20,15 +20,11 @@ const grab = async (t) => Buffer.from((await page.evaluate((ms) => window.__stag
 
 if (mode === "sheet") {
   const files = [];
-  // Several frames per scene, so the sheet shows each beat's motion and not only its end.
-  const PICKS = { title: [0.8, 3.5], overview: [1.6, 4.0], tile: [0.6, 1.9, 3.4], recap: [1.2, 3.2, 5.0], end: [1.5] };
-  for (const scene of stage.scenes) {
-    for (const sec of PICKS[scene.kind] ?? [scene.durationMs / 2000]) {
-      const t = Math.round(scene.startMs + Math.min(sec * 1000, scene.durationMs - 50));
-      const file = join(OUT, `${String(files.length).padStart(2, "0")}-${scene.kind}-${t}.jpg`);
-      await writeFile(file, await grab(t));
-      files.push(file);
-    }
+  for (const beat of stage.scenes) {
+    const t = beat.kind === "step" ? beat.startMs + beat.durationMs - 200 : beat.startMs + beat.durationMs / 2;
+    const file = join(OUT, `${String(files.length).padStart(2, "0")}-${beat.kind}-step${beat.step}-${Math.round(t)}.jpg`);
+    await writeFile(file, await grab(Math.round(t)));
+    files.push(file);
   }
   for (const [name, width] of [["sheet.jpg", 640]]) {
     const cols = 3;
@@ -42,19 +38,20 @@ if (mode === "sheet") {
     const filter = `${scaled};${files.map((_, i) => `[v${i}]`).join("")}xstack=inputs=${files.length}:layout=${layout.join("|")}:fill=black`;
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-filter_complex", filter, "-frames:v", "1", "-q:v", "3", join(OUT, name)]);
   }
-  console.log(`sheet: ${files.length} frames, total ${(stage.totalMs / 1000).toFixed(1)} s, ${stage.scenes.map((s) => s.kind).join(" > ")}`);
+  console.log(`sheet: ${files.length} frames, total ${(stage.totalMs / 1000).toFixed(1)} s, ${stage.scenes.map((b) => b.kind).join(" > ")}`);
 } else {
-  const ranges = (arg || "title:0:5000,big-picture:0:6000,main-flow:0:4000").split(",");
+  const ranges = (arg || "open:0:2500,row:0:900,step:0:5000,end:0:2500").split(",");
   const out = join(OUT, "clip.mp4");
+  const { spawn } = await import("node:child_process");
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", out]);
   const started = Date.now();
   let frames = 0;
   for (const range of ranges) {
     const [kind, from, to] = range.split(":");
-    const scene = stage.scenes.find((entry) => entry.kind === kind);
-    if (!scene) continue;
-    for (let t = Number(from); t < Math.min(Number(to), scene.durationMs); t += 1000 / 30) {
-      ff.stdin.write(await grab(scene.startMs + t));
+    const beat = stage.scenes.find((entry) => entry.kind === kind);
+    if (!beat) continue;
+    for (let t = Number(from); t < Math.min(Number(to), beat.durationMs); t += 1000 / 30) {
+      ff.stdin.write(await grab(beat.startMs + t));
       frames += 1;
     }
   }

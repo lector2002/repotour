@@ -8,8 +8,6 @@ export const dynamic = "force-dynamic";
 const bodySchema = z.object({
   owner: z.string().min(1).max(120),
   repo: z.string().min(1).max(120),
-  depth: z.enum(["beginner", "developer", "expert"]),
-  voice: z.boolean(),
 });
 
 function renderOrigin(): string {
@@ -27,13 +25,13 @@ export async function POST(request: Request): Promise<Response> {
   }
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ message: "Send owner, repo, depth and voice." }, { status: 400 });
+    return Response.json({ message: "Send owner and repo." }, { status: 400 });
   }
-  const { owner, repo, depth, voice } = parsed.data;
+  const { owner, repo } = parsed.data;
   if (!parseSource(owner, repo)) {
     return Response.json({ message: "Use a valid owner and repo." }, { status: 400 });
   }
-  const job = videoJobs.start({ owner, repo, depth, voice, origin: renderOrigin() });
+  const job = videoJobs.start({ owner, repo, origin: renderOrigin() });
   return Response.json({ jobId: job.jobId });
 }
 

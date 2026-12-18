@@ -1,21 +1,19 @@
 import { randomUUID } from "node:crypto";
-import type { Depth } from "@/features/player/types";
 
-export type JobPhase = "script" | "voice" | "stage" | "frames" | "encode" | "done" | "error";
+export type JobPhase = "scene" | "stage" | "frames" | "encode" | "done" | "error";
 
 export type JobStatus = {
   phase: JobPhase;
   done: number;
   total: number;
-  notice?: string;
   url?: string;
   error?: string;
 };
 
-export type JobInput = { owner: string; repo: string; depth: Depth; voice: boolean; origin: string };
+export type JobInput = { owner: string; repo: string; origin: string };
 
 export type ProgressLike =
-  | { phase: "script" | "voice" | "stage" | "encode" | "done" }
+  | { phase: "scene" | "stage" | "encode" | "done" }
   | { phase: "frames"; done: number; total: number };
 
 type Job = {
@@ -30,17 +28,12 @@ type Job = {
 
 const KEEP_MS = 30 * 60 * 1000;
 
-export function jobKey(input: { owner: string; repo: string; depth: Depth; voice: boolean }): string {
-  return `${input.owner}/${input.repo}/${input.depth}/${input.voice ? "voice" : "novoice"}`;
+export function jobKey(input: { owner: string; repo: string }): string {
+  return `${input.owner}/${input.repo}`;
 }
 
-export function jobVideoUrl(input: JobInput): string {
-  const params = new URLSearchParams({
-    owner: input.owner,
-    repo: input.repo,
-    depth: input.depth,
-    voice: input.voice ? "1" : "0",
-  });
+export function jobVideoUrl(input: { owner: string; repo: string }): string {
+  const params = new URLSearchParams({ owner: input.owner, repo: input.repo });
   return `/api/video-file?${params.toString()}`;
 }
 
@@ -48,7 +41,7 @@ export type JobRunner = (
   input: JobInput,
   signal: AbortSignal,
   onProgress: (event: ProgressLike) => void,
-) => Promise<{ notice: string | null }>;
+) => Promise<unknown>;
 
 export function createJobMap(run: JobRunner) {
   const jobs = new Map<string, Job>();
@@ -82,7 +75,7 @@ export function createJobMap(run: JobRunner) {
     const next = queue.shift();
     if (!next) return;
     running = true;
-    next.status = { phase: "script", done: 0, total: 0 };
+    next.status = { phase: "scene", done: 0, total: 0 };
     notify(next);
     const onProgress = (event: ProgressLike) => {
       if (next.controller.signal.aborted || next.finishedAt !== null) return;
@@ -94,14 +87,13 @@ export function createJobMap(run: JobRunner) {
       notify(next);
     };
     run(next.input, next.controller.signal, onProgress)
-      .then((result) => {
+      .then(() => {
         if (next.controller.signal.aborted) return;
         finish(next, {
           phase: "done",
           done: next.status.done,
           total: next.status.total,
           url: jobVideoUrl(next.input),
-          ...(result.notice ? { notice: result.notice } : {}),
         });
       })
       .catch((error: unknown) => {
@@ -131,7 +123,7 @@ export function createJobMap(run: JobRunner) {
       key,
       jobId: randomUUID(),
       input,
-      status: { phase: "script", done: 0, total: 0 },
+      status: { phase: "scene", done: 0, total: 0 },
       controller: new AbortController(),
       finishedAt: null,
       listeners: new Set(),

@@ -1,20 +1,12 @@
-import { access, mkdir, rm, writeFile } from "node:fs/promises";
-import type { VideoScript } from "@/contracts";
-import type { Depth } from "@/features/player/types";
-import { latestTourSha } from "@/server/analyze/store";
+import { access, mkdir, rm } from "node:fs/promises";
+import type { SimpleSceneRecord } from "@/contracts";
+import { friendlyApiMessage, NexusApiError } from "@/server/nexus/client";
+import { generateSimpleScene, NoTourError, readSimpleScene } from "@/server/simple/scene";
 import { captureAndEncode, openStageWithRetry } from "./capture";
-import type { NarrationLine } from "./narration";
-import { subtitlePath, videoDir, videoOutputPath } from "./paths";
-import { ensureVideoScript } from "./scriptReuse";
-import { VIDEO_SCRIPT_VERSION } from "./script";
-import { toVtt } from "./subtitles";
-import { generateVoice, narrationLines } from "./voice";
-
-const VOICE_NOTICE = "The voice could not be made, so this video is silent. Turn on subtitles in the player to read the words.";
+import { videoDir, videoOutputPath } from "./paths";
 
 export type RenderProgress =
-  | { phase: "script" }
-  | { phase: "voice" }
+  | { phase: "scene" }
   | { phase: "stage" }
   | { phase: "frames"; done: number; total: number }
   | { phase: "encode" }
@@ -23,8 +15,6 @@ export type RenderProgress =
 export type RenderInput = {
   owner: string;
   repo: string;
-  depth: Depth;
-  voice: boolean;
   origin: string;
   onProgress?: (progress: RenderProgress) => void;
   signal?: AbortSignal;
@@ -32,8 +22,8 @@ export type RenderInput = {
 
 export type RenderResult = {
   path: string;
-  notice: string | null;
   durationMs: number;
+  generatedAt: number;
 };
 
 async function exists(path: string): Promise<boolean> {
@@ -45,71 +35,54 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-async function voiceLines(
-  owner: string,
-  repo: string,
-  sha: string,
-  script: VideoScript,
-  depth: Depth,
-): Promise<{ lines: NarrationLine[]; notice: string | null }> {
-  try {
-    const generated = await generateVoice(owner, repo, sha, script, depth);
-    return { lines: generated.map((line) => ({ key: line.key, wav: line.wav })), notice: null };
-  } catch {
-    return { lines: [], notice: VOICE_NOTICE };
-  }
+function sceneErrorMessage(error: unknown): string {
+  if (error instanceof NexusApiError) return friendlyApiMessage(error);
+  if (error instanceof NoTourError) return "This repo has no tour yet. Open it on RepoTour first.";
+  return "The picture could not be drawn. Try again in a minute.";
 }
 
 export async function renderVideo(input: RenderInput): Promise<RenderResult> {
-  const { owner, repo, depth, voice, origin, signal } = input;
+  const { owner, repo, origin, signal } = input;
   const progress = (event: RenderProgress) => input.onProgress?.(event);
   if (signal?.aborted) throw new Error("Render canceled.");
 
-  const sha = await latestTourSha(owner, repo);
-  if (!sha) throw new Error("No tour yet for this repository.");
-
-  const output = videoOutputPath(owner, repo, sha, depth, voice, VIDEO_SCRIPT_VERSION);
-  if (await exists(output)) {
-    progress({ phase: "done" });
-    return { path: output, notice: null, durationMs: 0 };
+  progress({ phase: "scene" });
+  let record: SimpleSceneRecord | null = await readSimpleScene(owner, repo);
+  if (!record) {
+    try {
+      record = await generateSimpleScene(owner, repo);
+    } catch (error) {
+      throw new Error(sceneErrorMessage(error));
+    }
   }
-
-  progress({ phase: "script" });
-  const { script, notice: scriptNotice } = await ensureVideoScript(owner, repo);
+  if (!record) throw new Error("This repo has no tour yet. Open it on RepoTour first.");
   if (signal?.aborted) throw new Error("Render canceled.");
 
-  let lines: NarrationLine[] = [];
-  let notice = scriptNotice;
-  if (voice) {
-    progress({ phase: "voice" });
-    const reply = await voiceLines(owner, repo, sha, script, depth);
-    lines = reply.lines;
-    notice = reply.notice ?? notice;
-    if (signal?.aborted) throw new Error("Render canceled.");
+  const output = videoOutputPath(owner, repo, record.sha, record.generatedAt);
+  if (await exists(output)) {
+    progress({ phase: "done" });
+    return { path: output, durationMs: 0, generatedAt: record.generatedAt };
   }
 
   progress({ phase: "stage" });
-  const context = await openStageWithRetry(origin, owner, repo, depth, lines.length > 0, signal);
+  const context = await openStageWithRetry(origin, owner, repo, signal);
   let started = false;
   try {
     if (signal?.aborted) throw new Error("Render canceled.");
-    await mkdir(videoDir(owner, repo, sha), { recursive: true });
+    await mkdir(videoDir(owner, repo, record.sha), { recursive: true });
     started = true;
     await captureAndEncode({
       context,
       output,
-      lines,
       signal,
       onFrames: (done, total) => progress({ phase: "frames", done, total }),
       onEncode: () => progress({ phase: "encode" }),
     });
-    await writeFile(subtitlePath(output), toVtt(narrationLines(script, depth, { owner, repo }), context.stage.slots), "utf8");
     progress({ phase: "done" });
-    return { path: output, notice, durationMs: context.stage.totalMs };
+    return { path: output, durationMs: context.stage.totalMs, generatedAt: record.generatedAt };
   } catch (error) {
     if (started) {
       await rm(output, { force: true }).catch(() => undefined);
-      await rm(subtitlePath(output), { force: true }).catch(() => undefined);
     }
     throw error;
   } finally {

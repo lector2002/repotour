@@ -363,6 +363,32 @@ async function checkCamera(browser) {
   await page.close();
 }
 
+async function checkVoiceDefault(browser) {
+  const page = await browser.newPage({ viewport: DESKTOP });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.__speakCalls = 0;
+    if (window.speechSynthesis) {
+      window.speechSynthesis.speak = () => {
+        window.__speakCalls += 1;
+      };
+      window.speechSynthesis.cancel = () => {};
+      window.speechSynthesis.getVoices = () => [];
+    }
+  });
+  await page.goto(`${BASE}/tour/expressjs/express?autoplay=1`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-tour-map] .react-flow__node", { timeout: 45000 });
+  await page.waitForTimeout(2500);
+  const speakCalls = await page.evaluate(() => window.__speakCalls ?? 0);
+  record("voice default: autoplay never calls speechSynthesis.speak", speakCalls === 0, `${speakCalls} calls`);
+  const button = page.locator('button[aria-label^="Voice"]').first();
+  const label = (await button.getAttribute("aria-label").catch(() => null)) ?? "";
+  record("voice default: the Voice button reads Voice off", label === "Voice off", label || "missing");
+  record("voice default: no page errors", errors.length === 0, errors.slice(0, 2).join(" | "));
+  await page.close();
+}
+
 async function checkAsk(browser, step) {
   const page = await browser.newPage({ viewport: DESKTOP });
   const errors = [];
@@ -819,6 +845,7 @@ try {
   await checkPhone(browser, 3);
   await checkNarration(browser);
   await checkCamera(browser);
+  await checkVoiceDefault(browser);
   await checkAsk(browser, 3);
   await checkMapFits(browser, 1);
   await checkMapFits(browser, 6);

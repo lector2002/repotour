@@ -4,7 +4,7 @@ import { simpleSceneRecordSchema, simpleSceneReplySchema, simpleSceneSchema, typ
 import { cacheDir } from "@/server/ingest";
 import { latestTourSha, readTour, readTourBundle } from "@/server/analyze/store";
 import { callJson } from "@/server/nexus/client";
-import { outlineFiles, outlineLines } from "@/server/video/script";
+import { outlineFiles, outlineLines } from "./outline";
 
 const MAX_PROMPT_CHARS = 18000;
 const MAX_MODULE_FILES = 6;

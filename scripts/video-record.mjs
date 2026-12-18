@@ -21,7 +21,6 @@ await page.locator('[data-video-phase="recording"], [data-video-phase="done"]').
 const prepMs = Date.now() - startedAt;
 await page.locator('[data-video-phase="done"]').waitFor({ state: "visible", timeout: 240_000 });
 const totalMs = Date.now() - startedAt;
-const notice = await dialog.innerText();
 const { b64, mime } = await page.evaluate(async () => {
   const link = document.querySelector("[data-video-download]");
   const blob = await (await fetch(link.href)).blob();
@@ -36,5 +35,5 @@ await mkdir(OUT, { recursive: true });
 const file = join(OUT, `${owner}__${repo}.${mime.includes("mp4") ? "mp4" : "webm"}`);
 await writeFile(file, Buffer.from(b64, "base64"));
 const probe = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "compact", file]).toString().trim();
-console.log(JSON.stringify({ file, mime, prepS: prepMs / 1000, totalS: totalMs / 1000, errors, voiceNotice: /is silent|simpler script/i.test(notice) }));
+console.log(JSON.stringify({ file, mime, prepS: prepMs / 1000, totalS: totalMs / 1000, errors }));
 console.log(probe);

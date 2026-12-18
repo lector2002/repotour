@@ -7,5 +7,4 @@ export * from "./tourStep";
 export * from "./tourSpec";
 export * from "./nexus";
 export * from "./jsonSchema";
-export * from "./videoScript";
 export * from "./simpleScene";

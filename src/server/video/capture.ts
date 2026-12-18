@@ -1,29 +1,23 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { Slot } from "@/features/video/layout";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
+import { chromium } from "playwright";
 import { ffmpegArgs, ffmpegPath } from "./ffmpeg";
-import { mixNarration, type NarrationLine } from "./narration";
 
 const FPS = 30;
 const GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
 const READY_TIMEOUT_MS = 120_000;
-const SAMPLE_RATE = 48_000;
 
 type StageWindow = {
   __stage?: {
     ready: boolean;
     totalMs: number;
-    scenes: { kind: string; startMs: number; durationMs: number }[];
-    slots: Slot[];
+    scenes: unknown[];
     frame: (tMs: number) => string;
   };
 };
 
-export type StageInfo = { totalMs: number; slots: Slot[] };
+export type StageInfo = { totalMs: number };
 
 export type StageContext = {
   browser: Browser;
@@ -35,8 +29,6 @@ export async function openStage(
   origin: string,
   owner: string,
   repo: string,
-  depth: string,
-  voice: boolean,
   gpu: boolean,
   signal?: AbortSignal,
 ): Promise<StageContext> {
@@ -53,7 +45,7 @@ export async function openStage(
   }
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    const url = `${origin}/video-stage/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}?depth=${encodeURIComponent(depth)}&voice=${voice ? 1 : 0}`;
+    const url = `${origin}/video-stage/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(
       () => (window as unknown as StageWindow).__stage?.ready === true || document.body?.innerText.includes("could not"),
@@ -64,7 +56,7 @@ export async function openStage(
     const stage = await page.evaluate(() => {
       const hook = (window as unknown as StageWindow).__stage;
       if (!hook?.ready) return null;
-      return { totalMs: hook.totalMs, slots: hook.slots };
+      return { totalMs: hook.totalMs };
     });
     if (!stage) throw new Error("The stage could not load.");
     return { browser, page, stage };
@@ -80,15 +72,13 @@ export async function openStageWithRetry(
   origin: string,
   owner: string,
   repo: string,
-  depth: string,
-  voice: boolean,
   signal?: AbortSignal,
 ): Promise<StageContext> {
   try {
-    return await openStage(origin, owner, repo, depth, voice, true, signal);
+    return await openStage(origin, owner, repo, true, signal);
   } catch (error) {
     if (signal?.aborted) throw error;
-    return openStage(origin, owner, repo, depth, voice, false, signal);
+    return openStage(origin, owner, repo, false, signal);
   }
 }
 
@@ -106,23 +96,16 @@ async function writeFrame(stream: NodeJS.WritableStream, frame: Buffer): Promise
 export type CaptureInput = {
   context: StageContext;
   output: string;
-  lines: NarrationLine[];
   onFrames: (done: number, total: number) => void;
   onEncode: () => void;
   signal?: AbortSignal;
 };
 
 export async function captureAndEncode(input: CaptureInput): Promise<void> {
-  const { context, output, lines, onFrames, onEncode, signal } = input;
+  const { context, output, onFrames, onEncode, signal } = input;
   const totalMs = context.stage.totalMs;
   const frameCount = Math.max(0, Math.ceil(totalMs / (1000 / FPS)));
-  let audioPath: string | null = null;
-  if (lines.length > 0) {
-    const wav = mixNarration(context.stage.slots, lines, SAMPLE_RATE);
-    audioPath = join(tmpdir(), `repotour-narration-${process.pid}-${Date.now()}.wav`);
-    await writeFile(audioPath, wav);
-  }
-  const ffmpeg = spawn(ffmpegPath(), ffmpegArgs({ output, audioPath }), { stdio: ["pipe", "ignore", "pipe"] });
+  const ffmpeg = spawn(ffmpegPath(), ffmpegArgs({ output }), { stdio: ["pipe", "ignore", "pipe"] });
   let stderr = "";
   ffmpeg.stderr.on("data", (chunk: Buffer) => {
     stderr += chunk.toString("utf8");
@@ -167,9 +150,5 @@ export async function captureAndEncode(input: CaptureInput): Promise<void> {
     throw error;
   } finally {
     signal?.removeEventListener("abort", onAbort);
-    if (audioPath) await rm(audioPath, { force: true }).catch(() => undefined);
   }
 }
-
-
-
