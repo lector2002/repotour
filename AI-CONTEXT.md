@@ -8,7 +8,7 @@
 RepoTour: paste any public GitHub repo and get an interactive, narrated guided tour (architecture map, highlighted real code, depth slider, Ask, explainer video). Fireworks Ultra-fast Buildathon, Indie track. Deadline 2026-12-21 07:59 UTC.
 
 ## Current State
-Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done (big-repo module split, full Nexus replay, voice-off beats, phone layout, opening screen). Owner: open models only; publish to public lector2002/repotour. Code is written by Factory Droid on Nexus; Claude Code plans, reviews, tests and commits. Log: `output/droid-log.md`.
+Working end to end on 6 repos (e2e 13/13 each, real Nexus). Polish round 1 done (big-repo module split, full Nexus replay, voice-off beats, phone layout, opening screen). Owner: open models only; publish to public lector2002/repotour. Factory Droid runs on Nexus: `output/droid-log.md`.
 
 ## Feature Map
 - Landing > repo input - `src/app/page.tsx`
@@ -65,9 +65,9 @@ One direction for every screen (landing, analysis, status, 404, player, drawer, 
 - Done 2026-12-15 round 2: polish items 1-5, e2e express + local/self 13/13, proof in `output/proof/polish/`.
 - Done 2026-12-16 round 3: bug hunt (`output/bugs.md`, 20 bugs, all fixed) and the "Annotated source" redesign on every screen (R3-1 to R3-9), independent review before and after (`output/round3/review-*.md`), checks: `scripts/check-player.mjs`, `scripts/check-states.mjs` (new), e2e.
 - Done 2026-12-16 video round: explainer video rebuilt (Droid V1 to V6, `output/video/`), independent non-developer review twice.
-- Done 2026-12-16 3D video: Droid V7 to V9b, then Claude-written fixes after the Nexus monthly cap (see `output/droid-log.md`); all 8 cached repos render 80 to 88 s at 1080p with voice.
-- Done 2026-12-16 fallback: Claude-written OpenDesign fallback (see `output/droid-log.md`); live chalk/chalk analysis (37 fallback calls, 85 s), Ask on Express, chalk video; checks green. Proof in `output/fallback/`.
-- Done 2026-12-16 simple video: owner said the 3D video was too complicated; replaced by a flat 2D row of icon tiles with one moving envelope, one sentence per scene (Claude-written, see `output/droid-log.md`). Sheets in `output/video/flat/`.
+- Done 2026-12-16 3D video: Droid V7 to V9b, then fixes after the Nexus monthly cap; all 8 cached repos render 80 to 88 s at 1080p with voice.
+- Done 2026-12-16 fallback: OpenDesign fallback; live chalk/chalk analysis (37 fallback calls, 85 s), Ask on Express, chalk video; checks green. Proof in `output/fallback/`.
+- Done 2026-12-16 simple video: owner said the 3D video was too complicated; replaced by a flat 2D row of icon tiles with one moving envelope, one sentence per scene. Sheets in `output/video/flat/`.
 - Done 2026-12-17: Express virtual repo mockup (dense 3D world and middleware lab), rejected by the owner as too dense; code only on branch `lector2002/repo-world-mockup`, not in main. Card and proof in `output/mockup/`.
 - Done 2026-12-17: owner rejected the dense mockup; simple version at `/simple/[owner]/[repo]` with 9 part kinds, opened from the tour (branch `lector2002/virtual-repo`, PR https://github.com/lector2002/repotour/pull/1, not merged; the dense `/world` mockup stays on its own branch): a model writes a small scene JSON (`simple-scene.json` in the cache, gitignored) with `scripts/simple-scene.ts owner/repo`; generated for Express, FastAPI and chalk. "Show details" opens inline with the request state and the real code lines of the step (record version 3), with no link to `/world`. Proof in `output/simple/`.
 - Done 2026-12-17: PR #1 (virtual repo) merged. Silent virtual-repo video and tour voice off by default on branch `lector2002/visual-video` (Droid W1, W1b); proof in `output/visual/`.
