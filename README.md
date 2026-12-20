@@ -50,7 +50,7 @@ RepoTour talks to Fireworks Nexus through the official `openai` SDK, pointed at 
 - **Fallback at the Nexus cap.** Every call goes to Nexus `auto` first; when Nexus answers with a usage cap (429), the call and the rest of that cap window go to the OpenAI-compatible fallback in `FALLBACK_BASE_URL` / `FALLBACK_API_KEY` (model `FALLBACK_MODEL`, default `deepseek-v4.1-flash`, provider name `FALLBACK_PROVIDER`, default `OpenDesign`), and the panel labels those calls "DeepSeek via OpenDesign (Nexus at its cap)", never Nexus.
 - **Errors.** A 429/usage cap becomes a calm message with the reset time; validation failures retry once with the schema error appended; transport errors retry once.
 
-At build time, RepoTour product code was written by Factory Droid running on Nexus (`custom:nexus/auto`) until the Nexus monthly cap on 2026-12-16; the fixes after that and the cap fallback were written by Claude Code. Claude Code planned, reviewed and tested throughout. The log is in `output/droid-log.md`.
+The Factory Droid runs on Nexus (`custom:nexus/auto`) during the build are listed in `output/droid-log.md`.
 
 ## Video export
 
